@@ -64,7 +64,6 @@
                   type="text"
                   name="width"
                   id="form-width"
-                  value="640"
                   size="5"
                   maxlength="4"
                   class="input-text"/>
@@ -74,7 +73,6 @@
                 <input
                   type="text"
                   name="height"
-                  value="0"
                   size="5"
                   maxlength="4"
                   class="input-text"/>
@@ -104,7 +102,6 @@
                   type="text"
                   name="quality"
                   id="form_quality"
-                  value=".75"
                   size="5"
                   class="input-text"/>
               </label>
@@ -123,21 +120,19 @@
               <label class="field-inline">
                 <span>리샘플링 횟수:</span>
                 <label class="input-select">
-                  <select name="reSample" id="form_reSample">
-                    <option value="0">0</option>
-                    <option value="1">1</option>
-                    <option value="2" selected>2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                  </select>
+                  <select name="reSample" id="form_reSample"></select>
                 </label>
+              </label>
+              <label class="field-inline">
+                <span>배경색:</span>
+                <input name="bgColor" class="input-text" size="11"/>
               </label>
             </div>
           </div>
         </div>
         <div class="field">
           <p class="field__label">
-            <label for="form-width">선명도</label>
+            <label for="form-sharpen">선명도</label>
           </p>
           <div class="field__body">
             <input
@@ -147,7 +142,6 @@
               step="0.05"
               min="0"
               max="1"
-              value=".5"
               class="input-text"/>
           </div>
         </div>

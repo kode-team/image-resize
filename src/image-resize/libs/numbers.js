@@ -2,9 +2,9 @@
  * Get image size
  * @param {number} width original width
  * @param {number} height original height
- * @param {number} targetWidth target width
- * @param {number} targetHeight target height
- * @return {object}
+ * @param {number} [targetWidth] target width
+ * @param {number} [targetHeight] target height
+ * @returns {{ width: number, height: number }}
  */
 export function getImageSize(width, height, targetWidth, targetHeight)
 {

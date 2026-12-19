@@ -16,6 +16,7 @@ export async function verify(page)
     const file = new File([await new Promise(resolve => src.toBlob(resolve))], 'test.png', { type: 'image/png' })
     const options = { width: 4, reSample: 1 }
     const uri = await resizeImage(file, options)
+    const alias = await resizeImage(file, { ...options, format: 'jpeg', outputType: 'blob' })
     const blob = await resizeImage(file, { ...options, format: 'png', outputType: 'blob' })
     const bitmap = await createImageBitmap(blob)
     const pixels = []
@@ -33,7 +34,7 @@ export async function verify(page)
     return {
       background: [...sameCtx.getImageData(4, 6, 1, 1).data],
       sameSharp: sameCtx.getImageData(1, 1, 1, 1).data[0],
-      jpeg: uri.startsWith('data:image/jpeg;base64,'),
+      jpeg: alias.type === 'image/jpeg' && uri.startsWith('data:image/jpeg;base64,'),
       png: blob instanceof Blob && blob.type === 'image/png',
       size: [bitmap.width, bitmap.height],
       pixels,

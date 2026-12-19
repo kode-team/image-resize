@@ -1,12 +1,16 @@
+import { context2D } from './checks.js'
 import { fileReader } from './files.js'
 
-export async function base64(canvas, format, quality)
+/**
+ * @param {OffscreenCanvas} canvas
+ * @param {{ outputType: 'canvas'|'blob'|'base64', format: 'png'|'jpg'|'jpeg'|'webp', quality: number }} options
+ * @returns {Promise<ImageBitmap|Blob|string>}
+ */
+export async function encode(canvas, { outputType, format, quality })
 {
-  return fileReader(await blob(canvas, format, quality))
-}
-
-export function blob(canvas, format = 'jpg', quality = .75)
-{
+  context2D(canvas)
+  if (outputType === 'canvas') return canvas.transferToImageBitmap()
   const type = format === 'jpg' ? 'image/jpeg' : `image/${format}`
-  return canvas.convertToBlob({ type, quality })
+  const blob = await canvas.convertToBlob({ type, quality })
+  return outputType === 'blob' ? blob : fileReader(blob)
 }

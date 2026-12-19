@@ -13,7 +13,7 @@ const config = defineConfig(() => {
         entry: 'src/image-resize/index.js',
         name: projectName,
         formats: [ 'es', 'umd' ],
-        fileName: (format, a, b) => {
+        fileName: format => {
           return `${projectName}.${format}.js`
         },
       },

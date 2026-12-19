@@ -21,6 +21,7 @@
     "prebuild": "rm -rf ./docs && rm -rf ./libs",
     "build": "bun run --bun vite build --emptyOutDir --config vite.config/vite.docs.js && bun run --bun vite build --emptyOutDir --config vite.config/vite.libs.js && cp types.d.ts libs",
     "preview": "bun run --bun vite preview --config vite.config/vite.docs.js",
+    "lint": "eslint .",
     "test": "bun test test/unit && node test/run.js",
     "bench": "node test/run.js --bench"
   },
@@ -52,6 +53,10 @@
   ],
   "dependencies": {},
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.1.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "playwright": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"

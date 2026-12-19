@@ -7,7 +7,12 @@ export function createCanvas(width, height)
   return new OffscreenCanvas(width, height)
 }
 
-// 입력 비트맵의 소유권을 넘겨받아 첫 그리기 직후 해제한다.
+/**
+ * 입력 비트맵의 소유권을 넘겨받아 첫 그리기 직후 해제한다.
+ * @param {ImageBitmap} bitmap
+ * @param {{ width?: number, height?: number, reSample: number, bgColor: string }} options
+ * @returns {OffscreenCanvas}
+ */
 export function resize(bitmap, options)
 {
   let source = bitmap

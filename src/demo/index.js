@@ -1,4 +1,5 @@
 import { version } from '../../package.json'
+import { defaultOptions, MAX_RESAMPLE } from '../image-resize/libs/consts.js'
 import imageResize from '../image-resize/index.js'
 import { fileUploader, getByte } from './libs.js'
 import './fonts.css'
@@ -6,23 +7,17 @@ import './index.css'
 
 const $form = document.getElementById('form')
 const $result = document.getElementById('result')
-const values = new Proxy({}, {
-  get: (obj, name) => (obj[name]),
-  set: (obj, prop, value) => {
-    switch (prop)
-    {
-      case 'width':
-      case 'height':
-      case 'quality':
-      case 'reSample':
-      case 'sharpen':
-        value = Number(value)
-        break
-    }
-    obj[prop] = value
-    return true
-  },
-})
+let upload
+const fields = $form.elements
+for (let i = 0; i <= MAX_RESAMPLE; i++)
+{
+  fields.reSample.add(new Option(String(i), String(i)))
+}
+for (const [name, value] of Object.entries(defaultOptions))
+{
+  fields.namedItem(name).value = value ?? ''
+}
+
 const $el = {
   submit: document.querySelector('.form__submit > button[type=submit]'),
   fileUpload: document.getElementById('file-upload'),
@@ -32,51 +27,28 @@ const $el = {
 
 async function onClickFileUpload()
 {
-  const file = await fileUploader({ accept: 'image/*' })
+  const file = await fileUploader()
   if (!file) return
-  values.upload = file
+  upload = file
   $el.fileUploadInfo.innerText = `${file.name} (${getByte(file.size)})`
 }
 
 async function onSubmitForm(e)
 {
   e.preventDefault()
+  const { url, ...options } = Object.fromEntries(new FormData($form))
+  const src = upload || url
+  if (!src) return alert('이미지를 선택하거나 주소를 입력해주세요.')
+  for (const key of ['width', 'height'])
+  {
+    if (!options[key].trim()) delete options[key]
+  }
+
   processing(true)
-
-  // set values
-  const $self = e.target
-  const $fields = $self.querySelectorAll('[name]')
-  for (const $item of $fields)
-  {
-    values[$item.name] = $item.value
-  }
-  // set source
-  let src
-  if (values.upload)
-  {
-    src = values.upload
-    // src = new Blob([src], { type: src.type }) // set Blob
-  }
-  else if (values.url)
-  {
-    src = values.url
-  }
-  else
-  {
-    alert('not found source')
-    return false
-  }
-
   try
   {
-    // set values
-    const pureValues = { ...values }
-    delete pureValues.url
-    delete pureValues.upload
-    // method: function
-    const res = await imageResize(src, pureValues)
-    // to result output image
-    completeResizeImage(pureValues.outputType, res)
+    const res = await imageResize(src, options)
+    completeResizeImage(options.outputType, res)
   }
   catch(e)
   {
@@ -111,15 +83,16 @@ function completeResizeImage(outputType, res)
   switch(outputType)
   {
     case 'base64':
+    {
       const image = new Image()
       image.src = res
       $result.appendChild(image)
       break
+    }
     case 'canvas':
       $result.appendChild(res)
       break
     case 'blob':
-    default:
       console.log('RESULT:', res)
       break
   }

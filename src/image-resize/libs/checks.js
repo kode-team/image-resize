@@ -1,4 +1,4 @@
-import { defaultOptions } from './consts.js'
+import { defaultOptions, MAX_RESAMPLE, MAX_CANVAS_SIDE, MAX_CANVAS_PIXELS } from './consts.js'
 
 export function checkOptions(target = {})
 {
@@ -11,8 +11,7 @@ export function checkOptions(target = {})
   {
     result[key] = target[key] === undefined ? defaultOptions[key] : target[key]
   }
-  if (target.height === undefined) result.height = undefined
-  else if (target.width === undefined) result.width = undefined
+  if (target.height !== undefined && target.width === undefined) result.width = undefined
 
   for (const key of ['width', 'height', 'quality', 'sharpen', 'reSample'])
   {
@@ -24,7 +23,7 @@ export function checkOptions(target = {})
     }
     const number = Number(value)
     const fraction = key === 'quality' || key === 'sharpen'
-    const max = fraction ? 1 : key === 'reSample' ? 4 : Number.MAX_SAFE_INTEGER
+    const max = fraction ? 1 : key === 'reSample' ? MAX_RESAMPLE : Number.MAX_SAFE_INTEGER
     if (!Number.isFinite(number) || number < 0 || number > max || (!fraction && !Number.isInteger(number)))
     {
       throw new RangeError(`Invalid ${key}. Expected ${fraction ? 'a number' : 'an integer'} from 0 to ${max}.`)
@@ -56,9 +55,7 @@ export function checkSupport()
 // 중간 캔버스도 할당 전에 검사한다. 실제 한도는 브라우저와 가용 메모리에 따라 더 낮을 수 있다.
 export function checkCanvasSize(width, height)
 {
-  const maxSide = 32767
-  const maxPixels = 268435456
-  if (![width, height].every(n => Number.isFinite(n) && n >= 1 && n <= maxSide) || width * height > maxPixels)
+  if (![width, height].every(n => Number.isFinite(n) && n >= 1 && n <= MAX_CANVAS_SIDE) || width * height > MAX_CANVAS_PIXELS)
   {
     throw new RangeError(`Unsupported canvas size: ${width} × ${height}`)
   }

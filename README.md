@@ -70,9 +70,9 @@ let res = await imageResize('image.jpg', {
 |:----------:|:------:|:-------------:|:--------------------------------------------------------|
 |   width    | number |     `320`     | 조절할 가로사이즈                                               |
 |   height   | number |  `undefined`  | 조절할 세로 사이즈. 한쪽값이 있는쪽으로 기준이 되어 조절한다.                     |
-|   format   | string |     `jpg`     | 출력할 포맷. `png,jpg,webp`                                  |
+|   format   | string |     `jpg`     | 출력할 포맷. `png,jpg,jpeg,webp`                                  |
 | outputType | string |   `base64`    | 출력방식. `base64,canvas,blob`                              |
-|  quality   | number |     `.75`     | jpg 이미지일때의 이미지 퀄리티값                                     |
+|  quality   | number |    `0.75`     | jpg 이미지일때의 이미지 퀄리티값                                     |
 |  reSample  | number |      `2`      | 리샘플링 횟수. 수치가 높을수록 경계선이 부드러워지지만 처리속도는 느려진다. 최대 4까지 적용된다. |
 |  sharpen   | number |      `0`      | 선명함의 강도                                                 |
 |  bgColor   | string | `transparent` | 캔버스 배경색 (배경이 투명한 이미지를 사용하면 영향을 받을 수 있다.)                |

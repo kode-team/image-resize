@@ -4,7 +4,7 @@ declare module 'image-resize' {
   type typeOptions = {
     width?: number
     height?: number
-    format?: 'png'|'jpg'|'webp'
+    format?: 'png'|'jpg'|'jpeg'|'webp'
     outputType?: 'base64'|'canvas'|'blob'
     quality?: number
     reSample?: number

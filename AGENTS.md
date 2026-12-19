@@ -34,12 +34,14 @@
 
 ## 실제 옵션 동작
 
-- 옵션 생략 시 너비 320을 기준으로 높이를 계산한다. 상수의 높이 240은 checkOptions에서 제거된다. 나머지 기본값은 `format: 'jpg'`, `outputType: 'base64'`, `quality: 0.75`, `reSample: 2`, `sharpen: 0`, `bgColor: 'transparent'`다.
+- 옵션 생략 시 너비 320을 기준으로 높이를 계산한다. 라이브러리와 데모는 `defaultOptions`를 공유하며 높이 기본값은 `undefined`다. 나머지 기본값은 `format: 'jpg'`, `outputType: 'base64'`, `quality: 0.75`, `reSample: 2`, `sharpen: 0`, `bgColor: 'transparent'`다.
 - 양수인 한 축만 지정하면 해당 축에 맞춘다. 두 축이 모두 양수면 숫자가 더 큰 축을 선택하고 동률이면 높이를 선택한다. 지정한 사각형을 벗어나거나 원본보다 커질 수 있다. 계산한 각 변은 최소 1픽셀이다. 동작 변경 전 호환성을 확인한다.
 - reSample은 0~4의 정수다. 목표 크기의 2ⁿ배부터 시작하되 원본 이상인 중간 단계는 건너뛴다. 배경색은 마지막 단계에 한 번 적용한다.
 - jpg, png, webp 형식과 quality는 base64 및 blob 인코딩에 사용한다. canvas 출력은 인코딩을 건너뛴다.
 
 ## 실행 및 검증
+
+`bun run lint`로 JavaScript 정적 분석을 실행한다. ESLint 설정은 `eslint.config.js`에 있으며 생성물인 루트 `docs/`와 `libs/`는 검사에서 제외한다. 중괄호 위치와 명명 규칙은 리뷰에서도 확인한다.
 
 에이전트가 작성하는 모든 테스트 코드는 프로젝트 루트의 `test/` 디렉터리에 저장한다. 디렉터리가 없으면 테스트를 작성할 때 생성한다.
 

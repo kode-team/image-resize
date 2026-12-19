@@ -4,11 +4,11 @@
  * @param {string} url
  * @return {Promise<Blob>}
  */
-export async function fetchImageData(url)
+async function fetchImageData(url)
 {
   const image = await fetch(url)
   if (!image.ok) throw new Error(`Image request failed: HTTP ${image.status}`)
-  return await image.blob()
+  return image.blob()
 }
 
 /**
@@ -35,15 +35,24 @@ export function fileReader(file)
 export function canvasToBlob(canvas)
 {
   return new Promise((resolve, reject) => {
-    if (canvas instanceof HTMLCanvasElement)
-    {
-      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Canvas encoding failed.')))
-    }
-    else
-    {
-      reject(new Error('The provided element is not a Canvas.'))
-    }
-
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Canvas encoding failed.')))
   })
 }
 
+/**
+ * @param {string|Blob} src
+ * @returns {Promise<ImageBitmap>}
+ */
+export async function decode(src)
+{
+  const input = typeof src === 'string' ? await fetchImageData(src) : src
+  if (typeof createImageBitmap !== 'function') throw new Error('Worker lacks createImageBitmap.')
+  try
+  {
+    return await createImageBitmap(input)
+  }
+  catch (error)
+  {
+    throw new Error('Cannot decode image: unsupported or damaged data.', { cause: error })
+  }
+}

@@ -7,16 +7,16 @@ import { canvasToBlob } from './libs/files.js'
  * resize
  * 한번에 리사이즈 실행하는 함수
  * @param {string|File|Blob|HTMLCanvasElement} src
- * @param {object} options
+ * @param {object} [options]
  * @param {number} [options.width]
  * @param {number} [options.height]
- * @param {'png'|'jpg'|'webp'} [options.format]
+ * @param {'png'|'jpg'|'jpeg'|'webp'} [options.format]
  * @param {'base64'|'canvas'|'blob'} [options.outputType]
  * @param {number} [options.quality]
  * @param {number} [options.reSample]
  * @param {number} [options.sharpen]
  * @param {string} [options.bgColor]
- * @return {Promise<any>}
+ * @return {Promise<string|Blob|HTMLCanvasElement>}
  */
 async function imageResize(src, options)
 {

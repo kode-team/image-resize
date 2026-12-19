@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { build } from 'vite'
 import { verify, benchmark } from './browser/resize.js'
+import { verifyDemo } from './browser/demo.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'resize-'))
 const pkg = join(dir, 'node_modules/image-resize')
@@ -47,7 +48,7 @@ try
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.evaluate(async () => {
-    window.resizeImage = (await import('/lib.js')).default
+    globalThis.resizeImage = (await import('/lib.js')).default
   })
   if (process.argv.includes('--bench'))
   {
@@ -56,6 +57,7 @@ try
   else
   {
     await verify(page)
+    await verifyDemo(page, dir)
     console.log('Browser and package checks passed')
   }
   assert.deepEqual(errors, [])

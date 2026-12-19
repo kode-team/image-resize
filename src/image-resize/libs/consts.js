@@ -5,14 +5,17 @@ export const WORKER_MESSAGE = {
   ERROR: 'ERROR',
 }
 
-// 이미지 라시아즈 옵션
-export const defaultOptions = {
+export const MAX_RESAMPLE = 4
+export const MAX_CANVAS_SIDE = 32767
+export const MAX_CANVAS_PIXELS = 268435456
+
+export const defaultOptions = Object.freeze({
   width: 320,
-  height: 240,
-  format: 'jpg', // png,jpg,webp
-  outputType: 'base64', // base64,canvas,blob
+  height: undefined,
+  format: 'jpg',
+  outputType: 'base64',
   quality: .75,
   reSample: 2,
   sharpen: 0,
   bgColor: 'transparent',
-}
+})
