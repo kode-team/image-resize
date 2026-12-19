@@ -1,3 +1,4 @@
+import { canvasToBlob, fetchImageData } from '../image-resize/libs/files.js'
 import { version } from '../../package.json'
 import { defaultOptions, MAX_RESAMPLE } from '../image-resize/libs/consts.js'
 import imageResize from '../image-resize/index.js'
@@ -19,91 +20,152 @@ for (const [name, value] of Object.entries(defaultOptions))
 }
 
 const $el = {
+  fieldset: $form.querySelector('fieldset'),
   submit: document.querySelector('.form__submit > button[type=submit]'),
   fileUpload: document.getElementById('file-upload'),
   fileUploadInfo: document.getElementById('file-upload-info'),
   version: document.getElementById('version'),
 }
 
-async function onClickFileUpload()
+const original = document.getElementById('original')
+const comparison = document.getElementById('comparison')
+const zoom = document.getElementById('zoom')
+const statusText = document.getElementById('status')
+const dropZone = document.getElementById('drop-zone')
+const urls = []
+
+function clearComparison()
 {
-  const file = await fileUploader()
-  if (!file) return
-  upload = file
-  $el.fileUploadInfo.innerText = `${file.name} (${getByte(file.size)})`
+  comparison.hidden = true
+  original.replaceChildren()
+  $result.replaceChildren()
+  for (const url of urls) URL.revokeObjectURL(url)
+  urls.length = 0
 }
 
-async function onSubmitForm(e)
+function selectFile(file)
 {
-  e.preventDefault()
+  if ($el.submit.disabled) return
+  if (file && !file.type.startsWith('image/'))
+  {
+    statusText.textContent = '이미지 파일을 선택해주세요.'
+    return
+  }
+  clearComparison()
+  statusText.textContent = ''
+  upload = file
+  $el.fileUploadInfo.textContent = file ? `${file.name} (${getByte(file.size)})` : ''
+}
+
+async function preview(source, alt)
+{
+  if (source instanceof HTMLCanvasElement) return source
+  const img = new Image()
+  img.alt = alt
+  if (source instanceof Blob)
+  {
+    const url = URL.createObjectURL(source)
+    urls.push(url)
+    img.src = url
+  }
+  else img.src = source
+  await img.decode()
+  return img
+}
+
+function describe(image, bytes)
+{
+  const width = image.naturalWidth || image.width
+  const height = image.naturalHeight || image.height
+  return `${width} × ${height} · ${getByte(bytes)}`
+}
+
+async function compare(input, options)
+{
+  const start = performance.now()
+  const output = await imageResize(input, options)
+  const elapsed = performance.now() - start
+  const [before, after] = await Promise.all([preview(input, '원본'), preview(output, '결과')])
+  const isCanvas = output instanceof HTMLCanvasElement
+  const encoded = isCanvas ? await canvasToBlob(output)
+    : typeof output === 'string' ? await (await fetch(output)).blob() : output
+  const reduction = (1 - encoded.size / input.size) * 100
+  const change = reduction >= 0 ? '용량 감소' : '용량 증가'
+  const basis = isCanvas ? ' · Canvas는 PNG로 저장한 크기 기준' : ''
+  document.getElementById('metrics').textContent =
+    `처리 시간 ${elapsed.toFixed(1)} ms · ${change} ${Math.abs(reduction).toFixed(1)}%${basis}`
+  document.getElementById('original-info').textContent = describe(before, input.size)
+  document.getElementById('result-info').textContent = describe(after, encoded.size)
+  original.replaceChildren(before)
+  $result.replaceChildren(after)
+  zoom.value = '1'
+  setZoom()
+  comparison.hidden = false
+}
+
+function setZoom()
+{
+  comparison.style.setProperty('--zoom', `${Number(zoom.value) * 100}%`)
+  original.scrollTo(0, 0)
+  $result.scrollTo(0, 0)
+}
+
+async function onSubmitForm(event)
+{
+  event.preventDefault()
+  if ($el.submit.disabled) return
   const { url, ...options } = Object.fromEntries(new FormData($form))
-  const src = upload || url
-  if (!src) return alert('이미지를 선택하거나 주소를 입력해주세요.')
   for (const key of ['width', 'height'])
   {
     if (!options[key].trim()) delete options[key]
   }
-
-  processing(true)
+  clearComparison()
+  statusText.textContent = ''
+  $el.submit.disabled = true
+  $el.fieldset.disabled = true
+  $el.submit.textContent = '처리 중…'
   try
   {
-    const res = await imageResize(src, options)
-    completeResizeImage(options.outputType, res)
+    if (!upload && !url.trim()) throw new Error('이미지 파일이나 주소를 입력해주세요.')
+    const input = upload || await fetchImageData(url.trim())
+    await compare(input, options)
   }
-  catch(e)
+  catch (error)
   {
-    errorResizeImage(e)
+    clearComparison()
+    statusText.textContent = `이미지 변환 실패 · ${error.message}`
   }
   finally
   {
-    processing(false)
+    $el.fieldset.disabled = false
+    $el.submit.disabled = false
+    $el.submit.textContent = '이미지 변환'
   }
 }
 
-function processing(sw)
+for (const [from, to] of [[original, $result], [$result, original]])
 {
-  const $submit = $el.submit
-  if (sw)
-  {
-    // on
-    $submit.setAttribute('disabled', '')
-    $submit.innerText = '처리중..'
-  }
-  else
-  {
-    // off
-    $submit.removeAttribute('disabled')
-    $submit.innerText = '이미지 변환'
-  }
+  from.addEventListener('scroll', () => {
+    to.scrollLeft = from.scrollLeft
+    to.scrollTop = from.scrollTop
+  })
 }
-
-function completeResizeImage(outputType, res)
-{
-  $result.innerHTML = ''
-  switch(outputType)
-  {
-    case 'base64':
-    {
-      const image = new Image()
-      image.src = res
-      $result.appendChild(image)
-      break
-    }
-    case 'canvas':
-      $result.appendChild(res)
-      break
-    case 'blob':
-      console.log('RESULT:', res)
-      break
-  }
-}
-function errorResizeImage(e)
-{
-  console.error('[ERROR / IMAGE RESIZE]', e.message)
-  alert(`Error resize: ${e.message}`)
-}
-
-// action
+zoom.addEventListener('change', setZoom)
+dropZone.addEventListener('dragover', event => {
+  event.preventDefault()
+  dropZone.classList.add('dragging')
+})
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragging'))
+dropZone.addEventListener('drop', event => {
+  event.preventDefault()
+  dropZone.classList.remove('dragging')
+  const file = event.dataTransfer.files[0]
+  if (file) selectFile(file)
+})
+fields.url.addEventListener('input', () => selectFile(null))
 $form.addEventListener('submit', onSubmitForm)
-$el.fileUpload.addEventListener('click', onClickFileUpload)
-$el.version.innerText = version
+$el.fileUpload.addEventListener('click', async () => {
+  const file = await fileUploader()
+  if (file) selectFile(file)
+})
+$el.version.textContent = version

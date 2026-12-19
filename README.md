@@ -1,15 +1,22 @@
 # image-resize
 
-개인적으로 마음에 드는 이미지 리사이즈 도구를 못찾아서 이렇게 만들게 되었다.  
-이 도구는 웹 브라우저에서 사용하는 `<canvas/>`엘리먼트를 사용하여 이미지 리사이즈 한다.
+[English](https://github.com/kode-team/image-resize/blob/main/README.en.md) · [데모](https://kode-team.github.io/image-resize/)
 
+브라우저에서 Web Worker와 OffscreenCanvas로 이미지의 가로세로 비율을 유지하면서 크기를 조절한다. 런타임 패키지 의존성은 없다.
 
-## Demo
+## 데모 사용법
 
-데모를 통하여 이미지 url, 이미지 첨부파일을 리사이즈하는 모습을 볼 수 확인할 수 있다.
+이미지 주소를 입력하거나 파일 선택 영역에 이미지를 끌어 놓고 **이미지 변환**을 누른다. 선택한 파일이 우선이며 주소를 수정하면 선택이 해제된다. 화면 맞춤 상태에서 최대 8배까지 확대할 수 있다. 한쪽을 스크롤하면 다른 쪽도 따라 움직인다.
 
-> https://kode-team.github.io/image-resize/
+처리 시간은 `imageResize()` 호출부터 완료까지의 시간이다. 데모에서 URL을 가져오는 시간과 미리보기 생성 시간은 제외한다. 용량 감소율은 `(1 - 결과 바이트 / 원본 바이트) × 100`으로 계산한다. 결과가 더 크면 증가율로 표시한다. 데이터 URL은 인코딩된 이미지 파일 크기를 사용하고 캔버스는 PNG로 저장한 크기를 사용한다.
 
+## 실행 환경
+
+Chromium 161.0.8219.4(macOS arm64)에서 Playwright로 검증했다. Firefox와 Safari는 이번 검증에 포함하지 않았다. Node.js에서는 패키지 로딩과 타입을 검사했다. 실제 변환에는 브라우저 환경이 필요하다.
+
+- 필수 API는 Worker, OffscreenCanvas와 2D 컨텍스트, createImageBitmap, ImageBitmap, HTMLCanvasElement, Blob, FileReader다.
+- URL 입력은 fetch를 사용한다. 외부 서버가 CORS를 허용해야 한다. 워커에서는 문서 기준의 상대 경로를 사용하기 어려우므로 절대 URL을 권장한다.
+- 캔버스 입력은 toBlob, 파일 출력은 convertToBlob, 캔버스 출력은 transferToImageBitmap을 사용한다. 교차 출처 이미지로 오염된 캔버스는 읽을 수 없다.
 
 ## Installation
 
@@ -31,7 +38,7 @@ bun add image-resize
 ```javascript
 import imageResize from 'image-resize'
 
-let res = await imageResize('image.jpg', {
+let res = await imageResize(new URL('image.jpg', document.baseURI).href, {
   format: 'png',
   width: 640,
 })
@@ -43,7 +50,7 @@ let res = await imageResize('image.jpg', {
 <script src="imageResize.umd.js"></script>
 
 <script>
-imageResize('image.jpg', { width: 640 }).then(src => {
+imageResize(new URL('image.jpg', document.baseURI).href, { width: 640 }).then(src => {
   const image = new Image()
   image.src = src
   document.body.append(image)
@@ -52,16 +59,41 @@ imageResize('image.jpg', { width: 640 }).then(src => {
 ```
 
 
-## Source
+## 입력과 오류 처리
 
-사용하기 먼저 어떤 형식의 이미지 데이터를 지원하는지 확인해볼 필요가 있다.
-지원하는 이미지 데이터의 형식은 다음과 같다.
+아래 예제는 `<input type="file" accept="image/*">`과 이미지가 그려진 `<canvas>`가 있는 페이지에서 실행한다. 각 입력 예제는 독립적으로 사용할 수 있다.
 
-- `String`: 이미지 url
-- `File`: File 형식의 객체
-- `Blob`: Blob 타입의 객체
-- `HTMLCanvasElement`: canvas 엘리먼트
+```javascript
+import imageResize from 'image-resize'
 
+const input = document.querySelector('input[type=file]')
+const canvas = document.querySelector('canvas')
+
+async function preview(source) {
+  try {
+    const result = await imageResize(source, { width: 320, outputType: 'canvas' })
+    document.body.append(result)
+  } catch (error) {
+    console.error('이미지 변환 실패', error.message)
+  }
+}
+
+// URL
+await preview(new URL('photo.jpg', document.baseURI).href)
+
+// File
+input.addEventListener('change', () => {
+  if (input.files[0]) preview(input.files[0])
+})
+
+// HTMLCanvasElement
+await preview(canvas)
+
+// Blob
+canvas.toBlob(blob => {
+  if (blob) preview(blob)
+}, 'image/png')
+```
 
 ## Options
 
@@ -73,7 +105,7 @@ imageResize('image.jpg', { width: 640 }).then(src => {
 |   height   | number |  `undefined`  | 조절할 세로 사이즈. 한쪽값이 있는쪽으로 기준이 되어 조절한다.                     |
 |   format   | string |     `jpg`     | 출력할 포맷. `png,jpg,jpeg,webp`                                  |
 | outputType | string |   `base64`    | 출력방식. `base64,canvas,blob`                              |
-|  quality   | number |    `0.75`     | jpg 이미지일때의 이미지 퀄리티값                                     |
+|  quality   | number |    `0.75`     | JPEG·WebP 인코딩 품질(0~1)                                     |
 |  reSample  | number |      `2`      | 리샘플링 횟수. 수치가 높을수록 경계선이 부드러워지지만 처리속도는 느려진다. 최대 4까지 적용된다. |
 |  sharpen   | number |      `0`      | 선명함의 강도                                                 |
 |  bgColor   | string | `transparent` | 캔버스 배경색 (배경이 투명한 이미지를 사용하면 영향을 받을 수 있다.)                |
@@ -103,7 +135,7 @@ imageResize('image.jpg', { width: 640 }).then(src => {
 함수를 실행하고 반환해주는 데이터의 형식이다.
 옵션에서 `outputType` 값에 맞는 형식으로 데이터가 리턴된다.
 
-- `base64`: base64 형식의 문자
+- `base64`: MIME 접두사를 포함하는 데이터 URL 문자열
 - `blob`: Blob 타입의 객체
 - `canvas`: canvas 엘리먼트
 

@@ -4,10 +4,10 @@
 <title>Image Resize demo</title>
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="ie=edge">
-<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="./favicon.ico"/>
-  <script type="module" crossorigin src="./index-C0EeogAJ.js"></script>
-  <link rel="stylesheet" crossorigin href="./index-DhP0pGVv.css">
+  <script type="module" crossorigin src="./index-CP-Ki09V.js"></script>
+  <link rel="stylesheet" crossorigin href="./index-BXKE_n_N.css">
 </head>
 <body>
 <main>
@@ -30,26 +30,26 @@
               name="url"
               id="form_url"
               placeholder="http://url/image.jpg"
-              value="https://goose.redgoose.me/data/upload/original/201906/rg3120.jpg"
+              value="https://goose.redgoose.me/file/zDcSMY3ARRnbWTF3/"
               class="input-text input-text--block"/>
             <p class="field__description">
-              이미지 URL로 이미지 리사이즈 합니다.
+              외부 이미지는 해당 서버에서 CORS를 허용해야 합니다.
             </p>
           </div>
         </div>
         <div class="field">
           <p class="field__label">
-            <label for="file-upload">파일 업로드</label>
+            <label for="file-upload">파일 선택</label>
           </p>
           <div class="field__body">
-            <div class="file-upload">
+            <div class="file-upload" id="drop-zone">
               <button type="button" id="file-upload" class="button">
-                파일 업로드
+                파일 선택
               </button>
               <p id="file-upload-info"></p>
             </div>
             <p class="field__description">
-              선택한 이미지로 리사이즈 합니다. 이 폼에서 선택한 이미지가 우선으로 사용됩니다.
+              이미지를 여기에 끌어 놓거나 파일을 선택하세요. 주소를 수정하면 파일 선택이 해제됩니다.
             </p>
           </div>
         </div>
@@ -65,7 +65,6 @@
                   type="text"
                   name="width"
                   id="form-width"
-                  value="640"
                   size="5"
                   maxlength="4"
                   class="input-text"/>
@@ -75,7 +74,6 @@
                 <input
                   type="text"
                   name="height"
-                  value="0"
                   size="5"
                   maxlength="4"
                   class="input-text"/>
@@ -105,7 +103,6 @@
                   type="text"
                   name="quality"
                   id="form_quality"
-                  value=".75"
                   size="5"
                   class="input-text"/>
               </label>
@@ -124,21 +121,19 @@
               <label class="field-inline">
                 <span>리샘플링 횟수:</span>
                 <label class="input-select">
-                  <select name="reSample" id="form_reSample">
-                    <option value="0">0</option>
-                    <option value="1">1</option>
-                    <option value="2" selected>2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                  </select>
+                  <select name="reSample" id="form_reSample"></select>
                 </label>
+              </label>
+              <label class="field-inline">
+                <span>배경색:</span>
+                <input name="bgColor" class="input-text" size="11"/>
               </label>
             </div>
           </div>
         </div>
         <div class="field">
           <p class="field__label">
-            <label for="form-width">선명도</label>
+            <label for="form-sharpen">선명도</label>
           </p>
           <div class="field__body">
             <input
@@ -148,7 +143,6 @@
               step="0.05"
               min="0"
               max="1"
-              value=".5"
               class="input-text"/>
           </div>
         </div>
@@ -158,9 +152,31 @@
       <button type="submit" class="button">이미지 변환</button>
     </nav>
   </form>
-  <section class="result">
-    <h2 class="box-title">결과물</h2>
-    <figure id="result" class="result__image"></figure>
+  <p id="status" role="status"></p>
+  <section class="result" id="comparison" hidden>
+    <header class="result__header">
+      <h2 class="box-title">이미지 비교</h2>
+      <label>동시 확대
+        <select id="zoom">
+          <option value="1">화면 맞춤</option>
+          <option value="2">2배</option>
+          <option value="4">4배</option>
+          <option value="8">8배</option>
+        </select>
+      </label>
+    </header>
+    <p id="metrics"></p>
+    <div class="comparison">
+      <figure>
+        <figcaption>원본 <span id="original-info"></span></figcaption>
+        <div class="viewport" id="original" tabindex="0" aria-label="원본 이미지"></div>
+      </figure>
+      <figure>
+        <figcaption>결과 <span id="result-info"></span></figcaption>
+        <div class="viewport" id="result" tabindex="0" aria-label="결과 이미지"></div>
+      </figure>
+    </div>
+    <p class="field__description">확대 후 한쪽을 스크롤하면 다른 쪽도 같은 위치로 이동합니다.</p>
   </section>
   <footer class="footer">
     <p class="info">Version: <em id="version"></em>, MIT</p>

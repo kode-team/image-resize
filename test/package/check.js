@@ -21,7 +21,7 @@ try
   const manifest = JSON.parse(await readFile('package.json', 'utf8'))
   const bundles = ['libs/imageResize.es.js', 'libs/imageResize.umd.js', 'libs/imageResize.cjs']
   const expected = [
-    'package.json', 'README.md', 'LICENSE', 'libs/types.d.ts', 'libs/types.d.cts',
+    'package.json', 'README.md', 'README.en.md', 'LICENSE', 'libs/types.d.ts', 'libs/types.d.cts',
     ...bundles, ...bundles.map(name => name + '.map'),
   ]
   const workerMaps = files.filter(file => /^libs\/assets\/worker-[\w-]+\.js\.map$/.test(file))

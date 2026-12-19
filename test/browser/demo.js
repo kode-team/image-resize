@@ -35,4 +35,42 @@ export async function verifyDemo(page, dir)
     await img.decode()
     return img.naturalWidth
   }), defaultOptions.width)
+
+  const upload = await page.evaluateHandle(async () => {
+    const source = document.createElement('canvas')
+    source.width = 800
+    source.height = 400
+    const png = await new Promise(resolve => source.toBlob(resolve))
+    const data = new DataTransfer()
+    data.items.add(new File([png], 'sample.png', { type: 'image/png' }))
+    return data
+  })
+  await page.locator('#drop-zone').dispatchEvent('drop', { dataTransfer: upload })
+  await upload.dispose()
+  assert.match(await page.locator('#file-upload-info').textContent(), /sample.png/)
+  await page.selectOption('[name=outputType]', 'blob')
+  await page.locator('button[type=submit]').click()
+  await image.waitFor({ timeout: 5000 })
+  assert.match(await image.getAttribute('src'), /^blob:/)
+  assert.match(await page.locator('#metrics').textContent(), /[\d.]+ ms · 용량 (감소|증가) [\d.]+%/)
+  assert.match(await page.locator('#original-info').textContent(), /800 × 400 · \d/)
+  assert.match(await page.locator('#result-info').textContent(), /320 × 160 · \d/)
+  await page.selectOption('#zoom', '4')
+  await page.locator('#original').evaluate(el => {
+    el.scrollLeft = 120
+    el.scrollTop = 60
+  })
+  await page.waitForFunction(() => {
+    const result = document.getElementById('result')
+    return result.scrollLeft === 120 && result.scrollTop === 60
+  }, null, { timeout: 3000 })
+  await page.selectOption('[name=outputType]', 'canvas')
+  await page.locator('button[type=submit]').click()
+  await page.locator('#result canvas').waitFor({ timeout: 5000 })
+  assert.match(await page.locator('#metrics').textContent(), /PNG/)
+  await page.locator('[name=url]').fill('http://localhost/404.png')
+  assert.equal(await page.locator('#file-upload-info').textContent(), '')
+  await page.locator('button[type=submit]').click()
+  await page.getByText(/HTTP 404/).waitFor({ timeout: 5000 })
+  assert.ok(await page.locator('button[type=submit]').isEnabled())
 }

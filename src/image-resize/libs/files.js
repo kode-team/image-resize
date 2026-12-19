@@ -4,7 +4,7 @@
  * @param {string} url
  * @return {Promise<Blob>}
  */
-async function fetchImageData(url)
+export async function fetchImageData(url)
 {
   const image = await fetch(url)
   if (!image.ok) throw new Error(`Image request failed: HTTP ${image.status}`)
