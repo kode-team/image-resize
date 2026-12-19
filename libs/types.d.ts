@@ -15,20 +15,23 @@ export interface ResizeError extends Error {
   code: ResizeErrorCode
 }
 
+type NumericInput = number | `${number}` | ''
+type ImageFormat = 'png' | 'jpg' | 'jpeg' | 'webp'
+
 export interface Options {
   fit?: 'legacy' | 'contain' | 'cover' | 'fill'
   withoutEnlargement?: boolean
   crop?: { x: number, y: number, width: number, height: number }
   signal?: AbortSignal
-  resample?: number
-  width?: number
-  height?: number
-  format?: 'png' | 'jpg' | 'jpeg' | 'webp'
+  resample?: NumericInput
+  width?: NumericInput
+  height?: NumericInput
+  format?: ImageFormat | `image/${ImageFormat}`
   outputType?: OutputType
-  quality?: number
+  quality?: NumericInput
   /** @deprecated Use resample instead. */
-  reSample?: number
-  sharpen?: number
+  reSample?: NumericInput
+  sharpen?: NumericInput
   bgColor?: string
 }
 

@@ -19,6 +19,14 @@ export async function verify(page)
     const alias = await resizeImage(file, { ...options, format: 'jpeg', outputType: 'blob' })
     const blob = await resizeImage(file, { ...options, format: 'png', outputType: 'blob' })
     const bitmap = await createImageBitmap(blob)
+    const mimeOutputs = []
+    for (const format of ['image/jpeg', 'image/png', 'image/webp'])
+    {
+      const encoded = await resizeImage(file, { format, width: '', height: '4', reSample: '', outputType: 'blob' })
+      const decoded = await createImageBitmap(encoded)
+      mimeOutputs.push([encoded.type, decoded.width, decoded.height])
+      decoded.close()
+    }
     const pixels = []
     for (const reSample of [0, 1])
     {
@@ -36,6 +44,7 @@ export async function verify(page)
       sameSharp: sameCtx.getImageData(1, 1, 1, 1).data[0],
       jpeg: alias.type === 'image/jpeg' && uri.startsWith('data:image/jpeg;base64,'),
       png: blob instanceof Blob && blob.type === 'image/png',
+      mimeOutputs,
       size: [bitmap.width, bitmap.height],
       pixels,
       sharpened: sharp.getContext('2d').getImageData(1, 1, 1, 1).data[0],
@@ -44,6 +53,9 @@ export async function verify(page)
   assert.ok(workers.length > 0)
   assert.ok(results.jpeg && results.png)
   assert.deepEqual(results.size, [4, 2])
+  assert.deepEqual(results.mimeOutputs, [
+    ['image/jpeg', 8, 4], ['image/png', 8, 4], ['image/webp', 8, 4],
+  ])
   assert.deepEqual(results.pixels, [
     [100, 100, 100, 255, 0, 0, 0, 0],
     [50, 50, 50, 255, 0, 0, 0, 0],

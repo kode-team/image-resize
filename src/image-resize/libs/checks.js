@@ -31,10 +31,11 @@ export function checkOptions(target = {})
   {
     const value = result[key]
     if (value === undefined) continue
-    if (typeof value !== 'number' && !(typeof value === 'string' && value.trim()))
+    if (typeof value !== 'number' && typeof value !== 'string')
     {
       throw new TypeError(`Invalid ${key}.`)
     }
+    // 1.4.3에서 폼의 빈 숫자 입력은 생략과 달리 0으로 처리했다.
     const number = Number(value)
     const fraction = key === 'quality' || key === 'sharpen'
     const max = fraction ? 1 : key === 'resample' ? MAX_RESAMPLE : Number.MAX_SAFE_INTEGER
@@ -43,6 +44,10 @@ export function checkOptions(target = {})
       throw new RangeError(`Invalid ${key === 'resample' ? 'resample (reSample)' : key}. Expected ${fraction ? 'a number' : 'an integer'} from 0 to ${max}.`)
     }
     result[key] = number
+  }
+  if (typeof result.format === 'string')
+  {
+    result.format = result.format.trim().toLowerCase().replace(/^image\//, '')
   }
   if (!['jpg', 'jpeg', 'png', 'webp'].includes(result.format)) throw new TypeError('Invalid format.')
   if (!['base64', 'blob', 'canvas'].includes(result.outputType)) throw new TypeError('Invalid outputType.')

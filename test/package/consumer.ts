@@ -26,3 +26,11 @@ const cropped: Promise<Blob> = imageResize(input, {
 imageResize(src, { reSample: 2 })
 // @ts-expect-error 지원하지 않는 크기 조절 방식
 imageResize(src, { fit: 'stretch' })
+
+const legacy: Promise<Blob> = imageResize(src, {
+  width: '', height: '80', format: 'image/jpeg', quality: '', reSample: '', sharpen: '', outputType: 'blob',
+})
+imageResize(src, { format: 'image/png' })
+imageResize(src, { format: 'image/webp' })
+// @ts-expect-error 지원하지 않는 MIME 타입
+imageResize(src, { format: 'image/gif' })

@@ -17,6 +17,10 @@ test('숫자 문자열과 0, 알 수 없는 키 처리', () => {
 })
 
 for (const [w, h, input, width, height] of [
+  [800, 400, { width: '', height: '' }, 800, 400],
+  [800, 400, { width: '', height: 120 }, 240, 120],
+  [800, 400, { width: 120, height: '' }, 120, 60],
+  [800, 400, { width: '' }, 800, 400],
   [1000, 1, { width: 1 }, 1, 1],
   [800, 400, {}, 320, 160],
   [400, 800, { width: 100 }, 100, 200],
@@ -37,7 +41,7 @@ for (const key of ['width', 'height', 'resample', 'quality', 'sharpen'])
 {
   test(`${key} 범위와 유한성`, () => {
     const fraction = ['quality', 'sharpen'].includes(key)
-    for (const value of [-1, NaN, Infinity, '', null, true, 'bad', fraction ? 1.1 : .5])
+    for (const value of [-1, NaN, Infinity, null, true, 'bad', fraction ? 1.1 : .5])
     {
       expect(() => checkOptions({ [key]: value })).toThrow(key)
     }
@@ -88,4 +92,25 @@ test('비율 계산에서 정수 크기를 유지하고 실제 소수 부분만 
   expect(getImageSize(22, 22, 15)).toEqual({ width: 15, height: 15 })
   expect(getImageSize(44, 22, undefined, 15)).toEqual({ width: 30, height: 15 })
   expect(getImageSize(4, 3, 5).height).toBe(3.75)
+})
+
+test('1.4.3과 동일하게 숫자 옵션의 빈 문자열과 공백을 0으로 변환한다', () => {
+  for (const value of ['', '  '])
+  {
+    expect(checkOptions({ quality: value, sharpen: value, reSample: value }))
+      .toMatchObject({ quality: 0, sharpen: 0, resample: 0 })
+    expect(checkOptions({ resample: value, reSample: 3 }).resample).toBe(0)
+  }
+})
+
+test('지원하는 이미지 MIME 타입만 포맷 이름으로 정규화한다', () => {
+  for (const format of ['jpeg', 'jpg', 'png', 'webp'])
+  {
+    expect(checkOptions({ format: 'image/' + format }).format).toBe(format)
+  }
+  expect(checkOptions({ format: ' IMAGE/JPEG ' }).format).toBe('jpeg')
+  for (const format of ['image/gif', 'text/png', 'image/', '', null])
+  {
+    expect(() => checkOptions({ format })).toThrow('format')
+  }
 })

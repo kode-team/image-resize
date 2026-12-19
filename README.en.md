@@ -66,6 +66,10 @@ canvas.toBlob(blob => {
 | sharpen | number | `0` | Sharpening strength from 0 to 1 |
 | bgColor | string | `transparent` | Canvas fill color applied at the final size |
 
+The format accepts image/jpeg, image/png and image/webp as well as short names. The image/jpg alias also produces JPEG.
+
+Numeric options (width, height, quality, sharpen, resample and its reSample alias) accept numeric strings. As in 1.4.3, empty or whitespace-only strings count as zero. Omit the option to use its default.
+
 Use nonnegative integers for dimensions. Omit both for a width of 320. Set one positive dimension to scale by that axis. In legacy mode, when both are positive, the larger number determines the axis and height wins ties. For example, an 800 × 400 input with width 200 and height 300 becomes 600 × 300. Setting both to zero keeps the original size. Upscaling is possible.
 
 Each side is at least one pixel. Output and intermediate canvases are limited to 32,767 pixels per side and 268,435,456 pixels total. Browsers can impose smaller limits. Reduce the target size or resample if allocation fails. The worker skips intermediate steps at or above the original size. Canvas output bypasses encoding, so format and quality have no effect on it.
