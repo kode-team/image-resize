@@ -1,244 +1,110 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<title>Image Resize demo</title>
-<meta charset="UTF-8">
-<meta http-equiv="X-UA-Compatible" content="ie=edge">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="./favicon.ico"/>
-  <script type="module" crossorigin src="./index-ByH9MEHY.js"></script>
-  <link rel="stylesheet" crossorigin href="./index-BXKE_n_N.css">
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>이미지 리사이즈 · image-resize</title>
+  <link rel="icon" type="image/svg+xml" href="./symbol.svg"/>
+  <script type="module" crossorigin src="./index-CbnrJ1M0.js"></script>
+  <link rel="stylesheet" crossorigin href="./index-CLkugK4x.css">
 </head>
 <body>
-<main>
-  <header class="header">
-    <h1>이미지 리사이즈</h1>
-    <p>이미지 크기 조절을 할 수 있는 자바스크립트 오픈소스 패키지입니다.</p>
-  </header>
-  <form method="post" id="form" class="form">
-    <fieldset class="form__fieldset">
-      <legend>설정 옵션들</legend>
-      <h2 class="box-title">리사이즈 옵션</h2>
-      <div class="form__body">
-        <div class="field">
-          <p class="field__label">
-            <label for="form_url">이미지 주소</label>
-          </p>
-          <div class="field__body">
-            <input
-              type="text"
-              name="url"
-              id="form_url"
-              placeholder="http://url/image.jpg"
-              value="https://goose.redgoose.me/file/zDcSMY3ARRnbWTF3/"
-              class="input-text input-text--block"/>
-            <p class="field__description">
-              외부 이미지는 해당 서버에서 CORS를 허용해야 합니다.
-            </p>
-          </div>
+<header class="top"><div class="wrap row">
+  <div class="brand">
+    <img src="./symbol.svg" alt="" width="36" height="36"/>
+    image-resize
+    <small>v<span id="version"></span></small>
+  </div>
+  <a href="https://github.com/kode-team/image-resize" target="_blank" rel="noopener">GitHub <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+</div></header>
+<main class="wrap">
+  <h1>이미지 리사이즈</h1>
+  <p class="intro">이미지 크기와 형식을 바꾸고 원본과 비교해 보세요. 모든 작업은 브라우저에서 처리됩니다.</p>
+  <form id="form">
+    <fieldset class="panel source" aria-label="원본 이미지">
+        <div class="row">
+          <h2><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-4 3 2 5-6 4 5"/></svg>원본 이미지</h2>
+          <button type="button" id="sample" class="link">샘플 사용</button>
         </div>
-        <div class="field">
-          <p class="field__label">
-            <label for="file-upload">파일 선택</label>
-          </p>
-          <div class="field__body">
-            <div class="file-upload" id="drop-zone">
-              <button type="button" id="file-upload" class="button">
-                파일 선택
-              </button>
-              <p id="file-upload-info"></p>
-            </div>
-            <p class="field__description">
-              이미지를 여기에 끌어 놓거나 파일을 선택하세요. 주소를 수정하면 파일 선택이 해제됩니다.
-            </p>
-          </div>
+        <div class="stage"><img id="preview" alt="원본 미리보기"/><p id="placeholder" hidden>변환할 때 URL 이미지를 불러옵니다.</p></div>
+        <div class="caption row"><span id="file-upload-info"></span><span id="dimensions"></span></div>
+        <div id="drop-zone">
+          <button type="button" id="file-upload">
+            <svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 14v4q0 3 3 3h10q3 0 3-3v-4"/></svg>
+            <span><strong>파일 선택</strong> 또는 이미지를 끌어 놓으세요</span>
+          </button>
         </div>
-        <div class="field">
-          <p class="field__label">
-            <label for="form-width">사이즈</label>
-          </p>
-          <div class="field__body">
-            <div class="field-inlines">
-              <label class="field-inline">
-                <span>가로사이즈:</span>
-                <input
-                  type="text"
-                  name="width"
-                  id="form-width"
-                  size="5"
-                  maxlength="4"
-                  class="input-text"/>
-              </label>
-              <label class="field-inline">
-                <span>세로사이즈:</span>
-                <input
-                  type="text"
-                  name="height"
-                  size="5"
-                  maxlength="4"
-                  class="input-text"/>
-              </label>
-            </div>
-          </div>
-        </div>
-        <div class="field">
-          <p class="field__label">
-            <label for="form_format">옵션</label>
-          </p>
-          <div class="field__body">
-            <div class="field-inlines">
-              <label class="field-inline">
-                <span>포맷:</span>
-                <label class="input-select">
-                  <select name="format" id="form_format">
-                    <option value="webp">webp</option>
-                    <option value="jpg">jpg</option>
-                    <option value="png">png</option>
-                    <option value="avif">avif</option>
-                    <option value="original">원본 포맷</option>
-                  </select>
-                </label>
-              </label>
-              <label class="field-inline">
-                <span>퀄리티:</span>
-                <input
-                  type="text"
-                  name="quality"
-                  id="form_quality"
-                  size="5"
-                  class="input-text"/>
-              </label>
-            </div>
-            <div class="field-inlines">
-              <label class="field-inline">
-                <span>결과물 형식:</span>
-                <label class="input-select">
-                  <select name="outputType" id="form_output">
-                    <option value="base64">base64</option>
-                    <option value="canvas">canvas</option>
-                    <option value="blob">blob</option>
-                  </select>
-                </label>
-              </label>
-              <label class="field-inline">
-                <span>리샘플링 횟수:</span>
-                <label class="input-select">
-                  <select name="resample" id="form_resample"></select>
-                </label>
-              </label>
-              <label class="field-inline">
-                <span>맞춤:</span>
-                <select name="fit">
-                  <option value="legacy">기존 방식</option>
-                  <option value="contain">비율 유지 (contain)</option>
-                  <option value="cover">중앙 자르기 (cover)</option>
-                  <option value="fill">채우기 (fill)</option>
-                </select>
-              </label>
-              <label class="field-inline">
-                <span>확대 방지:</span>
-                <select name="withoutEnlargement">
-                  <option value="false">끔</option>
-                  <option value="true">켬</option>
-                </select>
-              </label>
-              <label class="field-inline">
-                <span>배경색:</span>
-                <input name="bgColor" class="input-text" size="11"/>
-              </label>
-            </div>
-          </div>
-        </div>
-        <div class="field">
-          <p class="field__label">변환</p>
-          <div class="field__body field-inlines">
-            <label class="field-inline"><span>회전</span>
-              <select name="rotate">
-                <option value="0">0°</option>
-                <option value="90">90°</option>
-                <option value="180">180°</option>
-                <option value="270">270°</option>
-              </select>
-            </label>
-            <label><input type="checkbox" name="flipX"/> 좌우 반전</label>
-            <label><input type="checkbox" name="flipY"/> 상하 반전</label>
-            <label class="field-inline"><span>최대 용량 (바이트)</span>
-              <input class="input-text" name="maxBytes" size="9" placeholder="제한 없음"/>
-            </label>
-          </div>
-        </div>
-        <div class="field">
-          <p class="field__label">원본 자르기</p>
-          <div class="field__body">
-            <div class="field-inlines">
-              <label class="field-inline"><span>X</span><input name="cropX" class="input-text" size="4" placeholder="0"/></label>
-              <label class="field-inline"><span>Y</span><input name="cropY" class="input-text" size="4" placeholder="0"/></label>
-              <label class="field-inline"><span>영역 너비</span><input name="cropWidth" class="input-text" size="5"/></label>
-              <label class="field-inline"><span>영역 높이</span><input name="cropHeight" class="input-text" size="5"/></label>
-            </div>
-            <p class="field__description">왼쪽 위부터 픽셀 단위로 지정합니다. 모두 비우면 원본 전체를 사용합니다.</p>
-          </div>
-        </div>
-        <div class="field">
-          <p class="field__label">
-            <label for="form-sharpen">선명도</label>
-          </p>
-          <div class="field__body">
-            <input
-              type="number"
-              name="sharpen"
-              id="form-sharpen"
-              step="0.05"
-              min="0"
-              max="1"
-              class="input-text"/>
-          </div>
-        </div>
-      </div>
+        <label class="url">이미지 URL
+          <input name="url" type="text" placeholder="https://example.com/image.jpg" autocomplete="off" spellcheck="false"/>
+        </label>
     </fieldset>
-    <nav class="form__submit">
-      <button type="submit" class="button">이미지 변환</button>
-      <button type="button" id="cancel" hidden>작업 취소</button>
-    </nav>
+    <section class="panel settings">
+      <fieldset aria-label="변환 설정">
+        <div class="row">
+          <h2><svg viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h10m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>변환 설정</h2>
+          <button type="button" class="link" id="reset"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>초기화</button>
+        </div>
+        <div class="pair">
+          <label>너비<span class="unit"><input type="number" min="0" name="width" placeholder="자동"/></span></label>
+          <label>높이<span class="unit"><input type="number" min="0" name="height" placeholder="자동"/></span></label>
+        </div>
+        <div class="pair">
+          <label>크기 맞춤<select name="fit">
+            <option value="legacy">기본 비율 유지</option><option value="contain">영역 안에 맞춤</option>
+            <option value="cover">중앙 자르기</option><option value="fill">늘려 채우기</option>
+          </select></label>
+          <label>확대 방지<select name="withoutEnlargement"><option value="false">끔</option><option value="true">켬</option></select></label>
+        </div>
+        <p class="hint" id="fit-hint"></p>
+        <div class="pair">
+          <label>파일 형식<select name="format"><option value="jpg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option></select></label>
+          <label>출력 유형<select name="outputType"><option value="base64">Base64</option><option value="canvas">Canvas</option><option value="blob">Blob</option></select></label>
+        </div>
+        <label class="quality"><span class="row">이미지 품질 <output id="quality-value" for="quality"></output></span>
+          <input id="quality" type="range" min="0" max="1" step="0.01" name="quality"/>
+        </label>
+        <details>
+          <summary>영역 자르기</summary>
+          <div class="pair">
+            <label>X 좌표<input type="number" min="0" name="cropX" placeholder="0"/></label>
+            <label>Y 좌표<input type="number" min="0" name="cropY" placeholder="0"/></label>
+            <label>영역 너비<input type="number" min="1" name="cropWidth" placeholder="px"/></label>
+            <label>영역 높이<input type="number" min="1" name="cropHeight" placeholder="px"/></label>
+          </div>
+          <p class="hint">원본 왼쪽 위 기준입니다. 자르려면 영역 너비와 높이를 입력하세요.</p>
+        </details>
+        <details>
+          <summary>고급 설정</summary>
+          <div class="pair">
+            <label>리샘플링 횟수<select name="resample"></select></label>
+            <label>선명도 (0~1)<input type="number" name="sharpen" step="0.01" min="0" max="1" required/></label>
+            <label>배경색<input type="text" name="bgColor" required/></label>
+          </div>
+        </details>
+      </fieldset>
+      <div class="form__submit">
+        <button type="submit">이미지 변환</button>
+        <button type="button" id="cancel" hidden>취소</button>
+      </div>
+    </section>
   </form>
   <p id="status" role="status"></p>
-  <section class="result" id="comparison" hidden>
-    <header class="result__header">
-      <h2 class="box-title">이미지 비교</h2>
-      <label>동시 확대
-        <select id="zoom">
-          <option value="1">화면 맞춤</option>
-          <option value="2">2배</option>
-          <option value="4">4배</option>
-          <option value="8">8배</option>
-        </select>
-      </label>
+  <section class="panel" id="comparison" hidden>
+    <header class="row">
+      <h2>이미지 비교</h2>
+      <div class="tools">
+        <select id="zoom" aria-label="비교 이미지 확대"><option value="1">화면 맞춤</option><option value="2">2배</option><option value="4">4배</option><option value="8">8배</option></select>
+        <a id="download" download>결과 저장 ↓</a>
+      </div>
     </header>
     <p id="metrics"></p>
     <div class="comparison">
-      <figure>
-        <figcaption>원본 <span id="original-info"></span></figcaption>
-        <div class="viewport" id="original" tabindex="0" aria-label="원본 이미지"></div>
-      </figure>
-      <figure>
-        <figcaption>결과 <span id="result-info"></span></figcaption>
-        <div class="viewport" id="result" tabindex="0" aria-label="결과 이미지"></div>
-      </figure>
+      <figure><figcaption>원본 <span id="original-info"></span></figcaption><div class="viewport" id="original" tabindex="0" aria-label="원본 이미지"></div></figure>
+      <figure><figcaption>결과 <span id="result-info"></span></figcaption><div class="viewport" id="result" tabindex="0" aria-label="결과 이미지"></div></figure>
     </div>
-    <p class="field__description">확대 후 한쪽을 스크롤하면 다른 쪽도 같은 위치로 이동합니다.</p>
+    <p class="hint">확대 후 한쪽을 스크롤하면 다른 쪽도 함께 이동합니다.</p>
   </section>
-  <footer class="footer">
-    <p class="info">Version: <em id="version"></em>, MIT</p>
-    <p class="copyright">Copyright © 2017-present redgoose</p>
-  </footer>
+  <footer>image-resize · MIT License</footer>
 </main>
-
-<a href="https://github.com/kode-team/image-resize" target="_blank" class="github-corner">
-  <svg width="80" height="80" viewBox="0 0 250 250">
-    <path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path>
-    <path d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor" class="octo-arm"></path>
-    <path d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor" class="octo-body"></path>
-  </svg>
-</a>
 </body>
 </html>

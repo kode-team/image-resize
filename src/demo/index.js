@@ -3,6 +3,7 @@ import { version } from '../../package.json'
 import { defaultOptions, MAX_RESAMPLE } from '../image-resize/libs/consts.js'
 import imageResize from '../image-resize/index.js'
 import { fileUploader, getByte } from './libs.js'
+import lake from './lake.svg'
 import './fonts.css'
 import './index.css'
 
@@ -14,14 +15,9 @@ for (let i = 0; i <= MAX_RESAMPLE; i++)
 {
   fields.resample.add(new Option(String(i), String(i)))
 }
-for (const [name, value] of Object.entries(defaultOptions))
-{
-  fields.namedItem(name).value = value ?? ''
-}
-
 const $el = {
   cancel: document.getElementById('cancel'),
-  fieldset: $form.querySelector('fieldset'),
+  panels: $form.querySelectorAll('fieldset'),
   submit: document.querySelector('.form__submit > button[type=submit]'),
   fileUpload: document.getElementById('file-upload'),
   fileUploadInfo: document.getElementById('file-upload-info'),
@@ -34,10 +30,76 @@ const zoom = document.getElementById('zoom')
 const statusText = document.getElementById('status')
 const dropZone = document.getElementById('drop-zone')
 const urls = []
+const previewImage = document.getElementById('preview')
+const placeholder = document.getElementById('placeholder')
+const dimensions = document.getElementById('dimensions')
+const download = document.getElementById('download')
+let previewURL
+let sample
+
+function updateSettings()
+{
+  const canvas = fields.outputType.value === 'canvas'
+  fields.format.disabled = canvas
+  fields.quality.disabled = canvas || fields.format.value === 'png'
+  document.getElementById('quality-value').value = fields.quality.disabled
+    ? '적용 안 함' : Math.round(fields.quality.value * 100) + '%'
+  document.getElementById('fit-hint').textContent = {
+    legacy: '두 값을 입력하면 큰 값이 기준이 됩니다. 같으면 높이를 따릅니다.',
+    contain: '비율을 유지하며 지정한 너비와 높이 안에 맞춥니다.',
+    cover: '비율을 유지하며 영역을 채우고 넘치는 부분은 중앙 기준으로 자릅니다.',
+    fill: '원본 비율과 관계없이 입력한 너비와 높이에 맞춥니다.',
+  }[fields.fit.value]
+}
+
+function resetSettings()
+{
+  for (const [name, value] of Object.entries(defaultOptions))
+  {
+    fields.namedItem(name).value = value ?? ''
+  }
+  for (const input of $form.querySelectorAll('[name^=crop]')) input.value = ''
+  for (const details of $form.querySelectorAll('details')) details.open = false
+  updateSettings()
+}
+
+function showSource(url, name)
+{
+  if (previewURL) URL.revokeObjectURL(previewURL)
+  previewURL = url?.startsWith('blob:') ? url : null
+  dimensions.textContent = ''
+  $el.fileUploadInfo.textContent = name
+  placeholder.hidden = !!url
+  previewImage.hidden = !url
+  if (url) previewImage.src = url
+  else previewImage.removeAttribute('src')
+}
+
+previewImage.onload = () => {
+  dimensions.textContent = `${previewImage.naturalWidth} × ${previewImage.naturalHeight} px`
+}
+previewImage.onerror = () => {
+  statusText.textContent = '미리보기를 불러올 수 없습니다.'
+}
+
+async function sampleFile()
+{
+  if (sample) return sample
+  const image = new Image()
+  image.src = lake
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  canvas.getContext('2d').drawImage(image, 0, 0)
+  sample = await canvasToBlob(canvas)
+  return sample
+}
 
 function clearComparison()
 {
   comparison.hidden = true
+  download.removeAttribute('href')
   original.replaceChildren()
   $result.replaceChildren()
   for (const url of urls) URL.revokeObjectURL(url)
@@ -55,7 +117,13 @@ function selectFile(file)
   clearComparison()
   statusText.textContent = ''
   upload = file
-  $el.fileUploadInfo.textContent = file ? `${file.name} (${getByte(file.size)})` : ''
+  if (file)
+  {
+    fields.url.value = ''
+    showSource(URL.createObjectURL(file), `${file.name} (${getByte(file.size)})`)
+  }
+  else if (fields.url.value.trim()) showSource(null, '')
+  else showSource(lake, '샘플 · lake.png')
 }
 
 async function preview(source, alt)
@@ -91,6 +159,10 @@ async function compare(input, options)
   const isCanvas = output instanceof HTMLCanvasElement
   const encoded = isCanvas ? await canvasToBlob(output)
     : typeof output === 'string' ? await (await fetch(output)).blob() : output
+  const href = URL.createObjectURL(encoded)
+  urls.push(href)
+  download.href = href
+  download.download = 'resized.' + encoded.type.split('/')[1].replace('jpeg', 'jpg')
   const reduction = (1 - encoded.size / input.size) * 100
   const change = reduction >= 0 ? '용량 감소' : '용량 증가'
   const basis = isCanvas ? ' · Canvas는 PNG로 저장한 크기 기준' : ''
@@ -103,6 +175,7 @@ async function compare(input, options)
   zoom.value = '1'
   setZoom()
   comparison.hidden = false
+  comparison.scrollIntoView({ block: 'nearest' })
 }
 
 function setZoom()
@@ -133,12 +206,12 @@ async function onSubmitForm(event)
   $el.cancel.hidden = false
   $el.cancel.onclick = () => controller.abort()
   $el.submit.disabled = true
-  $el.fieldset.disabled = true
+  for (const panel of $el.panels) panel.disabled = true
   $el.submit.textContent = '처리 중…'
   try
   {
-    if (!upload && !url.trim()) throw new Error('이미지 파일이나 주소를 입력해주세요.')
-    const input = upload || await fetchImageData(url.trim(), options.signal)
+    const input = upload || await (url.trim() ? fetchImageData(url.trim(), options.signal) : sampleFile())
+    if (url.trim()) showSource(URL.createObjectURL(input), 'URL 이미지 · ' + getByte(input.size))
     await compare(input, options)
   }
   catch (error)
@@ -150,7 +223,7 @@ async function onSubmitForm(event)
   {
     $el.cancel.hidden = true
     $el.cancel.onclick = null
-    $el.fieldset.disabled = false
+    for (const panel of $el.panels) panel.disabled = false
     $el.submit.disabled = false
     $el.submit.textContent = '이미지 변환'
   }
@@ -182,3 +255,12 @@ $el.fileUpload.addEventListener('click', async () => {
   if (file) selectFile(file)
 })
 $el.version.textContent = version
+
+document.getElementById('reset').addEventListener('click', resetSettings)
+document.getElementById('sample').addEventListener('click', () => {
+  fields.url.value = ''
+  selectFile(null)
+})
+$form.addEventListener('input', updateSettings)
+resetSettings()
+selectFile(null)

@@ -55,7 +55,7 @@ canvas.toBlob(blob => {
 | --- | --- | --- | --- |
 | width | number | `320` | Target width in pixels |
 | height | number | `undefined` | Target height in pixels |
-| format | string | `jpg` | jpg, jpeg, png, webp, avif or original |
+| format | string | `jpg` | jpg, jpeg, png or webp |
 | outputType | string | `base64` | base64 returns a data URL, blob a Blob, canvas an HTMLCanvasElement |
 | quality | number | `0.75` | JPEG or WebP encoding quality from 0 to 1 |
 | resample | number | `2` | Maximum number of halving steps, integer from 0 to 4 |
@@ -98,42 +98,6 @@ Cancellation rejects the pending call with AbortError and terminates its worker.
 
 Use `error.code` to distinguish INVALID_OPTIONS, INVALID_SOURCE, UNSUPPORTED, FETCH_FAILED, DECODE_FAILED, RESIZE_FAILED (including out-of-bounds crops), ENCODE_FAILED, WORKER_FAILED and ABORTED. Types include ResizeError and ResizeErrorCode.
 
-## Transform, inspect and batch
-
-~~~js
-const info = await imageResize.metadata(file)
-console.log(info.width, info.height, info.type, info.size)
-
-const results = await imageResize.batch([file, anotherFile], {
-  width: 640, rotate: 90, flipX: true,
-  outputType: 'blob', format: 'webp', maxBytes: 150000,
-  onProgress: fraction => console.log(Math.round(fraction * 100)),
-})
-~~~
-
-- EXIF orientation is applied before cropping and resizing. Rotate clockwise by 0, 90, 180 or 270 degrees, then mirror horizontally with flipX or vertically with flipY. Quarter turns swap output dimensions.
-- metadata reports oriented source dimensions, MIME type and byte count. For canvas, bitmap and image element inputs, type and size are null. Raw EXIF tags are not returned or preserved.
-- batch processes one source at a time in input order and stops on failure or cancellation. onProgress receives stage fractions from 0 to 1, weighted equally per image.
-- `format: 'original'` identifies JPEG, PNG, WebP or AVIF from URL, File or Blob headers and re-encodes in that format. Unknown formats reject with UNSUPPORTED.
-- maxBytes sets a positive integer limit on the encoded file size. JPEG, WebP and AVIF search qualities up to the given quality. PNG only checks the size. An unreachable target rejects with SIZE_LIMIT. Dimensions stay fixed. Canvas output cannot use maxBytes.
-
-### AVIF and main-thread processing
-
-If native AVIF encoding is unavailable, the call rejects with UNSUPPORTED. Install the optional encoder with `npm install @jsquash/avif` and provide the following callback. The demo loads it on demand.
-
-~~~js
-const result = await imageResize(file, {
-  format: 'avif',
-  outputType: 'blob',
-  avifEncoder: async (pixels, quality) => {
-    const { default: encode } = await import('@jsquash/avif/encode.js')
-    return encode(pixels, { quality: Math.round(quality * 100) })
-  },
-})
-~~~
-
-The library runs on the main thread if Worker or OffscreenCanvas is missing, worker construction fails or a custom AVIF encoder is selected. Large jobs can block the UI in this mode. HTML canvas replaces a missing OffscreenCanvas. Both paths require createImageBitmap.
-
 ## TypeScript
 
 ```ts
@@ -150,13 +114,17 @@ async function convert(src: Source) {
 
 A dynamic Options object can produce a union of all three result types. OutputType and OutputMap are also exported.
 
+JPEG orientation is applied before cropping and resizing. Environments without Worker or OffscreenCanvas reject with `UNSUPPORTED`. Manage multiple files and progress in the calling application.
+
 ## Browser support
 
 Tested with Playwright on Chromium 161.0.8219.4 on macOS arm64. Firefox and Safari were not tested. Node.js checks cover module loading and types only.
 
-The browser needs a 2D canvas context, createImageBitmap, ImageBitmap, HTMLCanvasElement, Blob and FileReader. URL input uses fetch. Canvas input requires a readable canvas and toBlob. Output uses convertToBlob or transferToImageBitmap.
+The browser needs Worker, OffscreenCanvas with a 2D context, createImageBitmap, ImageBitmap, HTMLCanvasElement, Blob and FileReader. URL input uses fetch. Canvas input requires a readable canvas and toBlob. Output uses convertToBlob or transferToImageBitmap.
 
 ## Demo
+
+Try the built-in sample or select an image. Expand the crop and advanced settings as needed. **초기화** resets options while keeping the source. Use **결과 저장** to download the converted image. Canvas output is saved as PNG.
 
 Enter a URL or drop a file onto the file selector. The file takes precedence until you edit the URL. Click **이미지 변환** to compare the original and result. Zoom both panes up to 8× and scroll either pane to inspect the same area.
 
