@@ -1,6 +1,6 @@
 {
   "name": "image-resize",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Resize image for javascript",
   "files": [
     "libs"
@@ -49,6 +49,6 @@
   ],
   "dependencies": {},
   "devDependencies": {
-    "vite": "^5.2.12"
+    "vite": "^8.4.4"
   }
 }
