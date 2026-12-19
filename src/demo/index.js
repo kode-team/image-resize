@@ -121,6 +121,14 @@ async function onSubmitForm(event)
   {
     options.crop = { x: Number(cropX), y: Number(cropY), width: Number(cropWidth), height: Number(cropHeight) }
   }
+  options.rotate = Number(options.rotate)
+  options.flipX = !!options.flipX
+  options.flipY = !!options.flipY
+  if (options.maxBytes) options.maxBytes = Number(options.maxBytes)
+  else delete options.maxBytes
+  options.onProgress = fraction => {
+    $el.submit.textContent = `처리 중 ${Math.round(fraction * 100)}%`
+  }
   options.withoutEnlargement = options.withoutEnlargement === 'true'
   for (const key of ['width', 'height'])
   {
@@ -139,6 +147,13 @@ async function onSubmitForm(event)
   {
     if (!upload && !url.trim()) throw new Error('이미지 파일이나 주소를 입력해주세요.')
     const input = upload || await fetchImageData(url.trim(), options.signal)
+    if (options.format === 'avif' || (options.format === 'original' && input.type === 'image/avif'))
+    {
+      options.avifEncoder = async (pixels, quality) => {
+        const { default: encode } = await import('@jsquash/avif/encode.js')
+        return encode(pixels, { quality: Math.round(quality * 100) })
+      }
+    }
     await compare(input, options)
   }
   catch (error)

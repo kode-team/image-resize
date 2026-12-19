@@ -17,6 +17,29 @@ export function checkOptions(target = {})
   if (!['legacy', 'contain', 'cover', 'fill'].includes(result.fit)) throw new TypeError('Invalid fit.')
   if (typeof result.withoutEnlargement !== 'boolean') throw new TypeError('Invalid withoutEnlargement.')
   if (target.signal !== undefined && !(target.signal instanceof AbortSignal)) throw new TypeError('Invalid signal.')
+  for (const key of ['onProgress', 'avifEncoder'])
+  {
+    if (target[key] !== undefined && typeof target[key] !== 'function') throw new TypeError(`Invalid ${key}.`)
+  }
+  if (target.rotate !== undefined)
+  {
+    if (![0, 90, 180, 270].includes(target.rotate)) throw new RangeError('Invalid rotate.')
+    result.rotate = target.rotate
+  }
+  for (const key of ['flipX', 'flipY'])
+  {
+    if (target[key] === undefined) continue
+    if (typeof target[key] !== 'boolean') throw new TypeError(`Invalid ${key}.`)
+    result[key] = target[key]
+  }
+  if (target.maxBytes !== undefined)
+  {
+    if (!Number.isSafeInteger(target.maxBytes) || target.maxBytes < 1 || result.outputType === 'canvas')
+    {
+      throw new RangeError('maxBytes requires a positive integer and encoded output.')
+    }
+    result.maxBytes = target.maxBytes
+  }
   if (target.crop !== undefined)
   {
     const { x, y, width, height } = target.crop ?? {}
@@ -44,7 +67,7 @@ export function checkOptions(target = {})
     }
     result[key] = number
   }
-  if (!['jpg', 'jpeg', 'png', 'webp'].includes(result.format)) throw new TypeError('Invalid format.')
+  if (!['jpg', 'jpeg', 'png', 'webp', 'avif', 'original'].includes(result.format)) throw new TypeError('Invalid format.')
   if (!['base64', 'blob', 'canvas'].includes(result.outputType)) throw new TypeError('Invalid outputType.')
   if (typeof result.bgColor !== 'string' || !result.bgColor.trim()) throw new TypeError('Invalid bgColor.')
   return result
@@ -55,14 +78,14 @@ export function checkSource(src)
   if (typeof src === 'string' && src.trim()) return
   if (src instanceof Blob && src.size > 0) return
   if (src instanceof HTMLImageElement && (src.currentSrc || src.src)) return
-  if ((src instanceof HTMLCanvasElement || src instanceof ImageBitmap || src instanceof OffscreenCanvas)
+  if ((src instanceof HTMLCanvasElement || src instanceof ImageBitmap || (typeof OffscreenCanvas === 'function' && src instanceof OffscreenCanvas))
     && src.width && src.height) return
   throw new TypeError('Invalid image data.')
 }
 
 export function checkSupport()
 {
-  for (const name of ['Worker', 'OffscreenCanvas', 'createImageBitmap', 'ImageBitmap', 'HTMLCanvasElement', 'Blob', 'FileReader'])
+  for (const name of ['createImageBitmap', 'ImageBitmap', 'HTMLCanvasElement', 'Blob', 'FileReader'])
   {
     if (typeof globalThis[name] !== 'function') throw new Error(`Unsupported browser API: ${name}`)
   }

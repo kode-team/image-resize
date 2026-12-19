@@ -2,7 +2,7 @@
 
 [English](https://github.com/kode-team/image-resize/blob/main/README.en.md) · [데모](https://kode-team.github.io/image-resize/)
 
-브라우저에서 Web Worker와 OffscreenCanvas로 이미지의 기본적으로 가로세로 비율을 유지하면서 크기를 조절한다. 런타임 패키지 의존성은 없다.
+브라우저에서 Web Worker와 OffscreenCanvas로 이미지 크기를 조절한다. 기본 설정은 가로세로 비율을 유지한다. 런타임 패키지 의존성은 없다.
 
 ## 데모 사용법
 
@@ -14,7 +14,7 @@
 
 Chromium 161.0.8219.4(macOS arm64)에서 Playwright로 검증했다. Firefox와 Safari는 이번 검증에 포함하지 않았다. Node.js에서는 패키지 로딩과 타입을 검사했다. 실제 변환에는 브라우저 환경이 필요하다.
 
-- 필수 API는 Worker, OffscreenCanvas와 2D 컨텍스트, createImageBitmap, ImageBitmap, HTMLCanvasElement, Blob, FileReader다.
+- 필수 API는 캔버스 2D 컨텍스트, createImageBitmap, ImageBitmap, HTMLCanvasElement, Blob, FileReader다.
 - URL 입력은 fetch를 사용한다. 외부 서버가 CORS를 허용해야 한다. 워커에서는 문서 기준의 상대 경로를 사용하기 어려우므로 절대 URL을 권장한다.
 - 캔버스 입력은 toBlob, 파일 출력은 convertToBlob, 캔버스 출력은 transferToImageBitmap을 사용한다. 교차 출처 이미지로 오염된 캔버스는 읽을 수 없다.
 
@@ -103,7 +103,7 @@ canvas.toBlob(blob => {
 |:----------:|:------:|:-------------:|:--------------------------------------------------------|
 |   width    | number |     `320`     | 조절할 가로사이즈                                               |
 |   height   | number |  `undefined`  | 조절할 세로 사이즈. 한쪽값이 있는쪽으로 기준이 되어 조절한다.                     |
-|   format   | string |     `jpg`     | 출력할 포맷. `png,jpg,jpeg,webp`                                  |
+|   format   | string |     `jpg`     | 출력할 포맷. `png,jpg,jpeg,webp,avif,original`                                  |
 | outputType | string |   `base64`    | 출력방식. `base64,canvas,blob`                              |
 |  quality   | number |    `0.75`     | JPEG·WebP 인코딩 품질(0~1)                                     |
 |  resample  | number |      `2`      | 리샘플링 횟수. 수치가 높을수록 경계선이 부드러워지지만 처리속도는 느려진다. 최대 4까지 적용된다. |
@@ -181,6 +181,42 @@ try {
 - `blob`: Blob 타입의 객체
 - `canvas`: canvas 엘리먼트
 
+
+## 회전, 일괄 처리와 메타데이터
+
+~~~js
+const info = await imageResize.metadata(file)
+console.log(info.width, info.height, info.type, info.size)
+
+const results = await imageResize.batch([file, anotherFile], {
+  width: 640, rotate: 90, flipX: true,
+  outputType: 'blob', format: 'webp', maxBytes: 150000,
+  onProgress: fraction => console.log(Math.round(fraction * 100)),
+})
+~~~
+
+- JPEG의 EXIF 방향을 반영한 뒤 자르기와 크기 조절을 적용한다. rotate는 시계 방향 각도(0, 90, 180, 270)다. 90도와 270도에서는 출력 너비와 높이가 뒤바뀐다. 회전한 결과에 flipX(좌우), flipY(상하)를 적용한다.
+- metadata는 방향이 반영된 원본 픽셀 크기와 파일 MIME 타입, 바이트 수를 돌려준다. 캔버스, 이미지 요소, 비트맵은 type과 size가 null이다. EXIF 태그 전체를 읽거나 복사하지 않는다.
+- batch는 입력 순서대로 한 번에 한 장을 처리한다. 실패하거나 취소하면 남은 작업을 중단하고 Promise를 거부한다. onProgress는 0부터 1까지 단계별 진행률을 전달한다. 일괄 처리에서는 이미지마다 같은 가중치를 적용한다.
+- `format: 'original'`은 URL, File, Blob의 파일 헤더를 확인하고 JPEG, PNG, WebP, AVIF 중 같은 형식으로 다시 인코딩한다. 형식을 식별할 수 없으면 UNSUPPORTED로 거부한다.
+- maxBytes는 인코딩된 파일 크기의 상한(양의 정수)이다. JPEG, WebP, AVIF는 quality 이하에서 품질을 조절한다. PNG는 크기만 검사하며 canvas 출력에는 지정할 수 없다. 해상도를 유지하면서 제한에 맞추지 못하면 SIZE_LIMIT을 반환한다.
+
+### AVIF와 대체 실행 경로
+
+브라우저의 AVIF 인코더를 사용할 수 없으면 UNSUPPORTED를 반환한다. 이때 `npm install @jsquash/avif`로 선택형 인코더를 설치한 뒤 다음처럼 연결할 수 있다. 데모는 AVIF가 필요할 때 모듈을 불러온다.
+
+~~~js
+const result = await imageResize(file, {
+  format: 'avif',
+  outputType: 'blob',
+  avifEncoder: async (pixels, quality) => {
+    const { default: encode } = await import('@jsquash/avif/encode.js')
+    return encode(pixels, { quality: Math.round(quality * 100) })
+  },
+})
+~~~
+
+Worker나 OffscreenCanvas가 없거나 워커 생성이 차단된 경우, 또는 AVIF 콜백을 사용하는 경우 메인 스레드에서 처리한다. 이 경로에서는 큰 이미지 작업 중 화면 응답이 늦어질 수 있다. OffscreenCanvas가 없으면 HTML 캔버스를 사용한다. createImageBitmap은 두 경로에서 모두 필요하다.
 
 ## TypeScript
 

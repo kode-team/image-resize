@@ -26,3 +26,12 @@ const cropped: Promise<Blob> = imageResize(input, {
 imageResize(src, { reSample: 2 })
 // @ts-expect-error 지원하지 않는 크기 조절 방식
 imageResize(src, { fit: 'stretch' })
+
+const meta: Promise<import('image-resize').ImageMetadata> = imageResize.metadata(src)
+const batch: Promise<Blob[]> = imageResize.batch([src, input], {
+  rotate: 90, flipX: true, flipY: false, outputType: 'blob', format: 'original',
+  maxBytes: 200000, onProgress: fraction => console.log(fraction),
+})
+imageResize(src, { format: 'avif', avifEncoder: async () => new ArrayBuffer(8) })
+// @ts-expect-error 직각 단위만 지원한다.
+imageResize(src, { rotate: 45 })

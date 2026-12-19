@@ -1,6 +1,6 @@
 # image-resize 작업 가이드
 
-브라우저에서 이미지 비율을 유지하며 크기를 조절하는 JavaScript 라이브러리다. 기본 내보내기는 `imageResize(src, options?)` 하나다. 런타임 패키지 의존성은 없으며 Web Worker, OffscreenCanvas, createImageBitmap 등 브라우저 API를 사용한다. Bun은 개발 및 빌드에 사용한다.
+브라우저에서 이미지 비율을 유지하며 크기를 조절하는 JavaScript 라이브러리다. 기본 내보내기는 `imageResize(src, options?)` 하나다. 함수의 batch와 metadata 메서드도 함께 검증한다. 런타임 패키지 의존성은 없으며 Web Worker, OffscreenCanvas, createImageBitmap 등 브라우저 API를 사용한다. Bun은 개발 및 빌드에 사용한다.
 
 ## 작업 위치
 
@@ -27,10 +27,12 @@
 
 ## 호출 흐름
 
+워커와 메인 스레드는 `src/image-resize/libs/process.js`를 공유한다. Worker 또는 OffscreenCanvas 부재, 워커 생성 실패, AVIF 콜백 사용 시 메인 스레드에서 처리한다. 진행률과 인코더 콜백은 워커로 전송하지 않는다. 데모 전용 AVIF 인코더는 동적으로 로드한다. 인코더 변경 시 public/avif-notices.txt도 확인한다.
+
 1. 메인 스레드에서 옵션, 브라우저 API, 입력을 검사하고 캔버스 입력을 Blob으로 변환한 뒤 호출마다 Vite의 `?worker&inline`으로 번들된 워커를 생성한다. 입력은 문자열, File, Blob, HTMLCanvasElement, HTMLImageElement, ImageBitmap, OffscreenCanvas다. 새 이미지 입력은 복제한 비트맵만 전송한다. AbortSignal은 메인 스레드에서 처리한다. 입력과 옵션을 `START` 메시지로 보낸다.
 2. 워커는 문자열을 fetch로 읽는다. 외부 URL은 CORS 허용 여부를 확인한다. File과 Blob은 createImageBitmap에 직접 전달한다.
 3. 워커의 `libs/canvas.js`가 OffscreenCanvas를 직접 생성한다. 첫 그리기 후 입력 비트맵을 닫고, 중간 캔버스는 다음 단계에서 사용한 직후 너비를 0으로 설정한다. 메인 스레드도 출력 비트맵을 그린 뒤 닫는다.
-4. 워커는 크기 계산 → 리샘플링 → 선택적 선명도 필터 → 출력 순으로 처리한다. `END` 수신 시 메인 스레드는 데이터 URL 문자열 또는 Blob을 그대로 반환하고 ImageBitmap은 HTMLCanvasElement로 그려 반환한다. `ERROR` 메시지는 Promise 거부로 이어진다.
+4. 워커는 크기 계산 → 리샘플링 → 회전·반전 → 선택적 선명도 필터 → 출력 순으로 처리한다. `END` 수신 시 메인 스레드는 데이터 URL 문자열 또는 Blob을 그대로 반환하고 ImageBitmap은 HTMLCanvasElement로 그려 반환한다. `ERROR` 메시지는 Promise 거부로 이어진다.
 
 ## 실제 옵션 동작
 

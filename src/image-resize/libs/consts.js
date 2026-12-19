@@ -2,6 +2,7 @@
 export const WORKER_MESSAGE = {
   START: 'START',
   END: 'END',
+  PROGRESS: 'PROGRESS',
   ERROR: 'ERROR',
 }
 

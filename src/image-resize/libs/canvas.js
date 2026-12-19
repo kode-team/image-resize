@@ -4,7 +4,11 @@ import { getLayout } from './numbers.js'
 export function createCanvas(width, height)
 {
   checkCanvasSize(width, height)
-  return new OffscreenCanvas(width, height)
+  if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(width, height)
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  return canvas
 }
 
 /**
@@ -54,4 +58,19 @@ export function resize(bitmap, options)
     else source.width = 0
     throw error
   }
+}
+
+// 크기 조절 후 시계 방향으로 회전하고 출력 좌표계에서 반전한다.
+export function transform(source, { rotate = 0, flipX, flipY })
+{
+  if (!rotate && !flipX && !flipY) return source
+  const { width, height } = source
+  const target = rotate % 180 ? createCanvas(height, width) : createCanvas(width, height)
+  const ctx = context2D(target)
+  ctx.translate(target.width / 2, target.height / 2)
+  ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1)
+  ctx.rotate(rotate * Math.PI / 180)
+  ctx.drawImage(source, -width / 2, -height / 2)
+  source.width = 0
+  return target
 }

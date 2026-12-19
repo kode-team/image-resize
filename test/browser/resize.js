@@ -64,7 +64,7 @@ async function verifyFailures(page)
     http: /HTTP 404/,
     invalid: /width/,
     source: /Invalid image data/,
-    unsupported: /OffscreenCanvas/,
+    unsupported: /createImageBitmap/,
     encoding: /encoding failed/,
     size: /canvas size/,
     worker: /worker failed/i,
@@ -94,7 +94,7 @@ async function verifyFailures(page)
       options.signal = controller.signal
       if (scenario === 'preAborted') controller.abort()
       const originalWorker = Worker
-      const originalCanvas = OffscreenCanvas
+      const originalDecode = createImageBitmap
       let created = 0
       let terminated = 0
       window.Worker = class extends originalWorker {
@@ -113,7 +113,7 @@ async function verifyFailures(page)
           super.terminate()
         }
       }
-      if (scenario === 'unsupported') window.OffscreenCanvas = undefined
+      if (scenario === 'unsupported') window.createImageBitmap = undefined
       try
       {
         let code
@@ -129,7 +129,7 @@ async function verifyFailures(page)
       finally
       {
         window.Worker = originalWorker
-        window.OffscreenCanvas = originalCanvas
+        window.createImageBitmap = originalDecode
       }
     }, scenario)
     assert.match(result.status, expected, scenario + ' ' + result.status)

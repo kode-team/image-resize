@@ -6,7 +6,7 @@
 <meta http-equiv="X-UA-Compatible" content="ie=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="./favicon.ico"/>
-  <script type="module" crossorigin src="./index-Boxh9OOW.js"></script>
+  <script type="module" crossorigin src="./index-ByH9MEHY.js"></script>
   <link rel="stylesheet" crossorigin href="./index-BXKE_n_N.css">
 </head>
 <body>
@@ -94,6 +94,8 @@
                     <option value="webp">webp</option>
                     <option value="jpg">jpg</option>
                     <option value="png">png</option>
+                    <option value="avif">avif</option>
+                    <option value="original">원본 포맷</option>
                   </select>
                 </label>
               </label>
@@ -145,6 +147,24 @@
                 <input name="bgColor" class="input-text" size="11"/>
               </label>
             </div>
+          </div>
+        </div>
+        <div class="field">
+          <p class="field__label">변환</p>
+          <div class="field__body field-inlines">
+            <label class="field-inline"><span>회전</span>
+              <select name="rotate">
+                <option value="0">0°</option>
+                <option value="90">90°</option>
+                <option value="180">180°</option>
+                <option value="270">270°</option>
+              </select>
+            </label>
+            <label><input type="checkbox" name="flipX"/> 좌우 반전</label>
+            <label><input type="checkbox" name="flipY"/> 상하 반전</label>
+            <label class="field-inline"><span>최대 용량 (바이트)</span>
+              <input class="input-text" name="maxBytes" size="9" placeholder="제한 없음"/>
+            </label>
           </div>
         </div>
         <div class="field">

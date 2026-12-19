@@ -2,6 +2,8 @@
 
 ## 미출시
 
+- EXIF 방향 처리, 회전·반전, 원본 포맷 유지, AVIF 인코딩과 파일 용량 제한을 추가했다.
+- batch, metadata, onProgress와 워커를 사용할 수 없는 경우의 메인 스레드 처리 경로를 추가했다.
 - fit, withoutEnlargement, crop, AbortSignal과 오류 코드를 지원한다. resample은 기존 reSample과 함께 사용할 수 있으며 새 이름이 우선한다.
 - HTMLImageElement, ImageBitmap, OffscreenCanvas 입력과 데모 맞춤·자르기·취소 기능을 추가했다.
 - 출력 형식에 따라 반환 타입을 추론한다. Source, Options, OutputType, OutputMap 타입을 공개한다.
