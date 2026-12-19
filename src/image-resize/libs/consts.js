@@ -2,7 +2,6 @@
 export const WORKER_MESSAGE = {
   START: 'START',
   END: 'END',
-  NEW_CANVAS: 'NEW_CANVAS',
   ERROR: 'ERROR',
 }
 
@@ -15,22 +14,5 @@ export const defaultOptions = {
   quality: .75,
   reSample: 2,
   sharpen: 0,
-  bgColor: 'transparent',
-}
-
-// default options for resize canvas
-export const defaultResizeCanvasOptions = {
-  canvas: null,
-  reSample: 2,
-  width: 320,
-  height: 240,
-  cx: 0,
-  cy: 0,
-  cw: 0,
-  ch: 0,
-  dx: 0,
-  dy: 0,
-  dw: 0,
-  dh: 0,
   bgColor: 'transparent',
 }

@@ -14,7 +14,14 @@ let browser
 try
 {
   await mkdir(outDir, { recursive: true })
-  await build({ configFile: 'vite.config/vite.libs.js', logLevel: 'error', build: { outDir, emptyOutDir: true } })
+  const bench = process.argv.includes('--bench')
+  const banner = bench ? await readFile('test/browser/measure.js', 'utf8') : ''
+  await build({
+    configFile: 'vite.config/vite.libs.js',
+    logLevel: 'error',
+    worker: { rolldownOptions: { output: { banner } } },
+    build: { outDir, emptyOutDir: true },
+  })
   await copyFile('package.json', join(pkg, 'package.json'))
   await copyFile('types.d.ts', join(outDir, 'types.d.ts'))
   await copyFile('test/package/consumer.ts', join(dir, 'consumer.ts'))
@@ -44,7 +51,7 @@ try
   })
   if (process.argv.includes('--bench'))
   {
-    console.log(browser.version(), await page.evaluate(benchmark))
+    console.log(browser.version(), JSON.stringify(await page.evaluate(benchmark)))
   }
   else
   {

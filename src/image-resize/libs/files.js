@@ -28,23 +28,6 @@ export function fileReader(file)
 }
 
 /**
- * base64 to Blob
- * @param {string} base64
- * @return {Blob}
- */
-export function base64ToBlob(base64)
-{
-  const binaryString = atob(base64.split(',')[1])
-  const mimeType = base64.match(/[^:]\w+\/[\w-+\d.]+(?=;|,)/)[0]
-  const len = binaryString.length
-  const bytes = new Uint8Array(len)
-  for (let i = 0; i < len; i++)        {
-    bytes[i] = binaryString.charCodeAt(i);
-  }
-  return new Blob([ bytes.buffer ], { type: mimeType })
-}
-
-/**
  * canvas to blob
  * @param {HTMLCanvasElement} canvas
  * @return {Promise<Blob>}

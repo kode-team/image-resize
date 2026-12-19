@@ -1,80 +1,43 @@
-/**
- * filter sharpen
- * @param {OffscreenCanvas} canvas
- * @param {Number} amount
- * @param {OffscreenCanvas} newCanvas
- * @return {any}
- */
-export default function filterSharpen(canvas, amount = 0, newCanvas)
-{
-  if (amount <= 0) return canvas
-  const newContext = newCanvas.getContext('2d')
-  newContext.drawImage(canvas, 0, 0)
-  const sourceImageData = newContext.getImageData(0, 0, newCanvas.width, newCanvas.height)
-  const blankOutputImageData = newContext.createImageData(newCanvas.width, newCanvas.height)
-  const filteredData = convolution(sourceImageData, blankOutputImageData, [
-    0, -1, 0,
-    -1, 5, -1,
-    0, -1,  0,
-  ])
-  newContext.putImageData(filteredData, 0, 0)
-  // merge sharpen image
-  const context = canvas.getContext('2d')
-  context.globalAlpha = amount || 1
-  context.drawImage(newCanvas, 0, 0)
-  // return
-  return canvas
-}
+import { createCanvas } from './canvas.js'
+import { context2D } from './checks.js'
 
 /**
- * convolution
- * https://img.ly/blog/how-to-apply-filters-in-javascript/
- * @param {ImageData} sourceImageData
- * @param {ImageData} outputImageData
- * @param {Array} kernel
+ * 중심 픽셀에 5를 곱하고 상하좌우를 뺀다. 이미지 밖은 투명한 검정으로 처리한다.
+ * @param {OffscreenCanvas} canvas
+ * @param {number} amount
  */
-function convolution(sourceImageData, outputImageData, kernel)
+export default function filterSharpen(canvas, amount)
 {
-  const src = sourceImageData.data
-  const dst = outputImageData.data
-  const srcWidth = sourceImageData.width
-  const srcHeight = sourceImageData.height
-  const side = Math.round(Math.sqrt(kernel.length))
-  const halfSide = Math.floor(side / 2)
-  // padding the output by the convolution kernel
-  const w = srcWidth
-  const h = srcHeight
-  // iterating through the output image pixels
-  for (let y = 0; y < h; y++)
+  const { width, height } = canvas
+  const ctx = context2D(canvas)
+  const src = ctx.getImageData(0, 0, width, height).data
+  const result = ctx.createImageData(width, height)
+  const dst = result.data
+  const stride = width * 4
+  for (let y = 0; y < height; y++)
   {
-    for (let x = 0; x < w; x++)
+    const start = y * stride
+    const end = start + stride
+    for (let i = start; i < end; i++)
     {
-      let r = 0, g = 0, b = 0, a = 0
-      // calculating the weighed sum of the source image pixels that
-      // fall under the convolution kernel
-      for (let cy = 0; cy < side; cy++)
-      {
-        for (let cx = 0; cx < side; cx++)
-        {
-          const scy = y + cy - halfSide
-          const scx = x + cx - halfSide
-          if (scy >= 0 && scy < srcHeight && scx >= 0 && scx < srcWidth)
-          {
-            let srcOffset = (scy * srcWidth + scx) * 4
-            let wt = kernel[cy * side + cx]
-            r += src[srcOffset] * wt
-            g += src[srcOffset + 1] * wt
-            b += src[srcOffset + 2] * wt
-            a += src[srcOffset + 3] * wt
-          }
-        }
-      }
-      const dstOffset = (y * w + x) * 4
-      dst[dstOffset] = r
-      dst[dstOffset + 1] = g
-      dst[dstOffset + 2] = b
-      dst[dstOffset + 3] = a
+      dst[i] = 5 * src[i]
+        - (i >= start + 4 ? src[i - 4] : 0)
+        - (i < end - 4 ? src[i + 4] : 0)
+        - (y > 0 ? src[i - stride] : 0)
+        - (y + 1 < height ? src[i + stride] : 0)
     }
   }
-  return outputImageData
+  const layer = createCanvas(width, height)
+  ctx.save()
+  try
+  {
+    context2D(layer).putImageData(result, 0, 0)
+    ctx.globalAlpha = amount
+    ctx.drawImage(layer, 0, 0)
+  }
+  finally
+  {
+    ctx.restore()
+    layer.width = 0
+  }
 }

@@ -8,7 +8,7 @@
 | --- | --- |
 | 공개 API, 입력 검증, 워커 수명 | `src/image-resize/index.js`, `src/image-resize/libs/checks.js` |
 | 옵션 기본값과 메시지 이름 | `src/image-resize/libs/consts.js` |
-| 크기 계산, 단계별 축소 | `src/image-resize/libs/numbers.js`, `src/image-resize/worker.js` |
+| 크기 계산, 단계별 축소 | `src/image-resize/libs/numbers.js`, `src/image-resize/libs/canvas.js` |
 | 파일 변환, 선명도, 인코딩 | `src/image-resize/libs/`의 `files.js`, `filter-sharpen.js`, `output.js` |
 | 사용 예시와 타입 | `README.md`, 루트 `types.d.ts` |
 | 데모 UI | `src/demo/index.html`, `index.js`, `index.css`, `libs.js` |
@@ -20,7 +20,7 @@
 - **파일 형식** — `.editorconfig`에 따라 UTF-8, LF, 공백 2칸 들여쓰기, 파일 끝 개행을 사용한다. Markdown을 제외하고 줄 끝 공백을 제거한다.
 - **JavaScript** — 문자열은 작은따옴표를 사용하고 문장 끝 세미콜론은 생략한다. 재할당이 없으면 `const`, 재할당이 필요하면 `let`을 쓴다. 여러 줄 객체와 배열의 마지막 항목에도 쉼표를 붙인다.
 - **중괄호** — 함수 선언과 여러 줄 제어문은 여는 중괄호를 다음 줄에 둔다. 화살표 함수는 `=> {`처럼 같은 줄에 둔다. 짧은 조기 반환은 `if (!value) return`처럼 한 줄로 쓸 수 있다.
-- **이름** — 함수와 변수는 camelCase, 여러 단어로 된 JS 파일은 `filter-sharpen.js`처럼 kebab-case로 쓴다. 워커 메시지 이름은 `WORKER_MESSAGE.NEW_CANVAS` 형식을 따른다. 기존 공개 옵션의 철자와 대소문자는 유지한다.
+- **이름** — 함수와 변수는 camelCase, 여러 단어로 된 JS 파일은 `filter-sharpen.js`처럼 kebab-case로 쓴다. 워커 메시지 이름은 `WORKER_MESSAGE.START` 형식을 따른다. 기존 공개 옵션의 철자와 대소문자는 유지한다.
 - **모듈과 타입** — ES 모듈을 사용하고 상대 경로 import에 `.js` 확장자를 적는다. 공개 함수의 JSDoc에 매개변수, 선택 여부, 반환 타입을 기록하고 루트 `types.d.ts`와 맞춘다.
 - **데모 CSS** — 선택자와 같은 줄에 여는 중괄호를 두고 속성마다 한 줄씩 작성한다. 선언 끝에 세미콜론을 붙이고 공통 색상과 크기는 기존 CSS 변수를 우선 사용한다.
 - **수정 범위** — 변경한 코드에 위 규칙을 적용한다. 관련 없는 코드의 일괄 포맷 변경은 피한다.
@@ -28,15 +28,15 @@
 ## 호출 흐름
 
 1. 메인 스레드에서 옵션, 브라우저 API, 입력을 검사하고 캔버스 입력을 Blob으로 변환한 뒤 호출마다 Vite의 `?worker&inline`으로 번들된 워커를 생성한다. 입력은 문자열, File, Blob, HTMLCanvasElement다. 입력과 옵션을 `START` 메시지로 보낸다.
-2. 워커는 문자열을 fetch로 읽는다. 외부 URL은 CORS 허용 여부를 확인한다. File과 Blob은 데이터 URL을 거쳐 Blob으로 다시 변환한다. createImageBitmap으로 디코딩한 뒤 캔버스에 그린다.
-3. 워커가 `NEW_CANVAS`를 보내면 메인 스레드가 OffscreenCanvas를 생성해 전송한다. 워커의 pendingRequests가 메시지 id로 응답을 연결한다. 통신 변경 시 양쪽 핸들러와 전송 목록을 함께 확인한다.
+2. 워커는 문자열을 fetch로 읽는다. 외부 URL은 CORS 허용 여부를 확인한다. File과 Blob은 createImageBitmap에 직접 전달한다.
+3. 워커의 `libs/canvas.js`가 OffscreenCanvas를 직접 생성한다. 첫 그리기 후 입력 비트맵을 닫고, 중간 캔버스는 다음 단계에서 사용한 직후 너비를 0으로 설정한다. 메인 스레드도 출력 비트맵을 그린 뒤 닫는다.
 4. 워커는 크기 계산 → 리샘플링 → 선택적 선명도 필터 → 출력 순으로 처리한다. `END` 수신 시 메인 스레드는 데이터 URL 문자열 또는 Blob을 그대로 반환하고 ImageBitmap은 HTMLCanvasElement로 그려 반환한다. `ERROR` 메시지는 Promise 거부로 이어진다.
 
 ## 실제 옵션 동작
 
 - 옵션 생략 시 너비 320을 기준으로 높이를 계산한다. 상수의 높이 240은 checkOptions에서 제거된다. 나머지 기본값은 `format: 'jpg'`, `outputType: 'base64'`, `quality: 0.75`, `reSample: 2`, `sharpen: 0`, `bgColor: 'transparent'`다.
 - 양수인 한 축만 지정하면 해당 축에 맞춘다. 두 축이 모두 양수면 숫자가 더 큰 축을 선택하고 동률이면 높이를 선택한다. 지정한 사각형을 벗어나거나 원본보다 커질 수 있다. 계산한 각 변은 최소 1픽셀이다. 동작 변경 전 호환성을 확인한다.
-- reSample은 0~4로 제한된다. 정수 n일 때 첫 중간 캔버스의 각 변은 목표의 2ⁿ배다. 4에서는 픽셀 수가 목표의 256배이므로 큰 이미지 검증 시 메모리에 주의한다.
+- reSample은 0~4의 정수다. 목표 크기의 2ⁿ배부터 시작하되 원본 이상인 중간 단계는 건너뛴다. 배경색은 마지막 단계에 한 번 적용한다.
 - jpg, png, webp 형식과 quality는 base64 및 blob 인코딩에 사용한다. canvas 출력은 인코딩을 건너뛴다.
 
 ## 실행 및 검증

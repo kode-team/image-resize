@@ -26,7 +26,13 @@ export async function verify(page)
       pixels.push([...canvas.getContext('2d').getImageData(0, 0, 1, 2).data])
     }
     const sharp = await resizeImage(src, { width: 16, reSample: 0, sharpen: 1, outputType: 'canvas' })
+    const same = await resizeImage(file, {
+      width: 16, reSample: 4, outputType: 'canvas', bgColor: '#ff0000', sharpen: 1,
+    })
+    const sameCtx = same.getContext('2d')
     return {
+      background: [...sameCtx.getImageData(4, 6, 1, 1).data],
+      sameSharp: sameCtx.getImageData(1, 1, 1, 1).data[0],
       jpeg: uri.startsWith('data:image/jpeg;base64,'),
       png: blob instanceof Blob && blob.type === 'image/png',
       size: [bitmap.width, bitmap.height],
@@ -42,6 +48,8 @@ export async function verify(page)
     [50, 50, 50, 255, 0, 0, 0, 0],
   ])
   assert.equal(results.sharpened, 200)
+  assert.equal(results.sameSharp, 200)
+  assert.deepEqual(results.background, [255, 0, 0, 255])
 
   await verifyFailures(page)
 }
@@ -57,7 +65,6 @@ async function verifyFailures(page)
     unsupported: /OffscreenCanvas/,
     encoding: /encoding failed/,
     size: /canvas size/,
-    allocation: /allocation failed/,
     worker: /worker failed/i,
     message: /deserialize/,
     success: /^resolved$/,
@@ -76,7 +83,7 @@ async function verifyFailures(page)
       }
       const options = { width: 8, reSample: 1, outputType: 'canvas' }
       if (scenario === 'invalid') options.width = 'bad'
-      if (scenario === 'size') options.width = 20000
+      if (scenario === 'size') options.width = 40000
       if (scenario === 'encoding') src.toBlob = callback => callback(null)
 
       const originalWorker = Worker
@@ -99,15 +106,6 @@ async function verifyFailures(page)
         }
       }
       if (scenario === 'unsupported') window.OffscreenCanvas = undefined
-      if (scenario === 'allocation')
-      {
-        window.OffscreenCanvas = class extends originalCanvas {
-          constructor(width, height) {
-            if (width === 8) throw new Error('allocation failed')
-            super(width, height)
-          }
-        }
-      }
       try
       {
         const status = await Promise.race([
@@ -147,27 +145,56 @@ export async function benchmark()
       return Reflect.construct(target, args)
     },
   })
+  const NativeWorker = Worker
+  const idle = []
+  let reuse = false
+  window.Worker = class extends NativeWorker {
+    constructor(...args) {
+      if (reuse && idle.length) return idle.pop()
+      super(...args)
+      this.addEventListener('message', ({ data }) => {
+        if (data.canvasBytes) sizes.push(data.canvasBytes)
+      })
+    }
+    terminate() {
+      if (reuse) idle.push(this)
+      else super.terminate()
+    }
+  }
   const rows = []
-  for (const reSample of [0, 1, 2])
+  for (const [width, reSample, sharpen, batch, pool] of [
+    [256, 0], [256, 1], [256, 2], [256, 4], [1024, 0, 1],
+    [256, 2, 0, 4], [256, 2, 0, 1, true], [256, 2, 0, 4, true],
+  ])
   {
+    reuse = !!pool
     const times = []
     let canvas
-    for (let i = 0; i < 6; i++)
+    const count = batch || 1
+    const options = { width, reSample, sharpen, outputType: 'canvas' }
+    for (let i = 0; i < 12; i++)
     {
       sizes.length = 0
       const start = performance.now()
-      canvas = await resizeImage(blob, { width: 256, reSample, outputType: 'canvas' })
+      const outputs = await Promise.all(Array.from({ length: count }, () => resizeImage(blob, options)))
       if (i) times.push(performance.now() - start)
+      canvas = outputs[0]
     }
-    const data = canvas.getContext('2d').getImageData(0, 0, 256, 256).data
+    const data = canvas.getContext('2d').getImageData(0, 0, width, width).data
     let error = 0
-    for (let i = 0; i < data.length; i += 4) error += Math.abs(data[i] - 127.5)
+    for (let i = 0; i < data.length; i += 4)
+    {
+      const expected = width === 256 ? 127.5 : [0, 255, 255, 0][(i / 4) % 4]
+      error += Math.abs(data[i] - expected)
+    }
     rows.push({
-      reSample,
-      medianMs: times.sort((a, b) => a - b)[2],
-      allocatedCanvasMiB: sizes.reduce((a, b) => a + b, 0) / 2 ** 20,
-      meanAbsoluteError: error / (256 * 256),
+      width, reSample, sharpen: sharpen || 0, count, reuse,
+      medianMs: +times.sort((a, b) => a - b)[5].toFixed(2),
+      canvasMiB: sizes.reduce((a, b) => a + b, 0) / count / 2 ** 20,
+      error: error / (width * width),
     })
   }
+  reuse = false
+  for (const worker of idle) worker.terminate()
   return rows
 }
