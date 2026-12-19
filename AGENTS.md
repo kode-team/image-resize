@@ -56,5 +56,6 @@ bun run --bun vite build --config vite.config/vite.libs.js --outDir "$out/libs"
 ```
 
 - 배포 전 package.json의 main, module, exports, types와 실제 파일명을 대소문자까지 비교한다. Git에 기록된 `ImageResize.*.js`와 현재 빌드 설정의 `imageResize.*.js`는 첫 글자가 다르다.
-- test와 lint 스크립트는 없다. 크기 계산을 수정할 때 800×400 원본 기준으로 옵션 생략 → 320×160, 너비 200만 지정 → 200×100, 너비 200과 높이 300 지정 → 600×300을 현재 동작의 비교 기준으로 사용한다.
+- Node.js와 Bun을 설치하고 최초 1회 `bun run playwright install chromium --only-shell`을 실행한다. `bun run test`로 단위 테스트, 임시 번들의 ESM 로딩과 TypeScript 타입 검사, Chromium 통합 테스트를 실행한다. `bun test`만 실행하면 브라우저와 패키지 검증이 빠진다. 벤치마크는 `bun run bench`로 실행한다. [측정 기준](test/README.md)을 참고한다.
+- 크기 계산을 수정할 때 800×400 원본 기준으로 옵션 생략 → 320×160, 너비 200만 지정 → 200×100, 너비 200과 높이 300 지정 → 600×300을 현재 동작의 비교 기준으로 사용한다.
 - 브라우저에서 투명 PNG와 JPEG를 넣고 결과 크기, 배경색, 선명도, 데이터 URL 접두사, Blob.type, 캔버스 반환을 확인한다. 실패 경로는 잘못된 입력과 읽을 수 없는 URL로 검증한다. 특히 진입점의 async Promise 실행자 내부에서 발생한 예외는 외부 Promise가 대기 상태로 남을 수 있어 거부 여부와 워커 종료를 함께 살핀다.

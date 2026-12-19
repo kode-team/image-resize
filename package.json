@@ -9,6 +9,7 @@
   "module": "libs/imageResize.es.js",
   "exports": {
     ".": {
+      "types": "./libs/types.d.ts",
       "import": "./libs/imageResize.es.js",
       "require": "./libs/imageResize.umd.js"
     }
@@ -19,7 +20,9 @@
     "dev": "bun run --bun vite --config vite.config/vite.docs.js",
     "prebuild": "rm -rf ./docs && rm -rf ./libs",
     "build": "bun run --bun vite build --emptyOutDir --config vite.config/vite.docs.js && bun run --bun vite build --emptyOutDir --config vite.config/vite.libs.js && cp types.d.ts libs",
-    "preview": "bun run --bun vite preview --config vite.config/vite.docs.js"
+    "preview": "bun run --bun vite preview --config vite.config/vite.docs.js",
+    "test": "bun test test/unit && node test/run.js",
+    "bench": "node test/run.js --bench"
   },
   "repository": {
     "type": "git",
@@ -49,6 +52,8 @@
   ],
   "dependencies": {},
   "devDependencies": {
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
     "vite": "^8.4.4"
   }
 }
