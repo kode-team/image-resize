@@ -2,11 +2,12 @@
  * fetch image data
  * url 주소로 이미지를 가져온다.
  * @param {string} url
+ * @param {AbortSignal} [signal]
  * @return {Promise<Blob>}
  */
-export async function fetchImageData(url)
+export async function fetchImageData(url, signal)
 {
-  const image = await fetch(url)
+  const image = await fetch(url, { signal })
   if (!image.ok) throw new Error(`Image request failed: HTTP ${image.status}`)
   return image.blob()
 }
@@ -40,12 +41,11 @@ export function canvasToBlob(canvas)
 }
 
 /**
- * @param {string|Blob} src
+ * @param {Blob} input
  * @returns {Promise<ImageBitmap>}
  */
-export async function decode(src)
+export async function decode(input)
 {
-  const input = typeof src === 'string' ? await fetchImageData(src) : src
   if (typeof createImageBitmap !== 'function') throw new Error('Worker lacks createImageBitmap.')
   try
   {

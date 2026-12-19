@@ -17,3 +17,12 @@ imageResize(src, { outputType: 'file' })
 const invalid: Promise<Blob> = imageResize(src)
 // @ts-expect-error 옵션 객체의 실제 출력 형식은 실행 시 결정된다.
 const uncertain: Promise<string> = imageResize(src, options)
+
+declare const input: ImageBitmap | HTMLImageElement | OffscreenCanvas
+const cropped: Promise<Blob> = imageResize(input, {
+  outputType: 'blob', fit: 'cover', withoutEnlargement: true, resample: 1,
+  signal: new AbortController().signal, crop: { x: 0, y: 0, width: 16, height: 16 },
+})
+imageResize(src, { reSample: 2 })
+// @ts-expect-error 지원하지 않는 크기 조절 방식
+imageResize(src, { fit: 'stretch' })

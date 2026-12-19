@@ -58,13 +58,45 @@ canvas.toBlob(blob => {
 | format | string | `jpg` | jpg, jpeg, png or webp |
 | outputType | string | `base64` | base64 returns a data URL, blob a Blob, canvas an HTMLCanvasElement |
 | quality | number | `0.75` | JPEG or WebP encoding quality from 0 to 1 |
-| reSample | number | `2` | Maximum number of halving steps, integer from 0 to 4 |
+| resample | number | `2` | Maximum number of halving steps, integer from 0 to 4 |
+| fit | string | `legacy` | legacy, contain, cover or fill |
+| withoutEnlargement | boolean | `false` | Limit output to the source or crop dimensions |
+| crop | object | `undefined` | Source pixel rectangle { x, y, width, height } |
+| signal | AbortSignal | `undefined` | Cancel preparation or worker processing |
 | sharpen | number | `0` | Sharpening strength from 0 to 1 |
 | bgColor | string | `transparent` | Canvas fill color applied at the final size |
 
-Use nonnegative integers for dimensions. Omit both for a width of 320. Set one positive dimension to scale by that axis. When both are positive, the larger number determines the axis and height wins ties. For example, an 800 × 400 input with width 200 and height 300 becomes 600 × 300. Setting both to zero keeps the original size. Upscaling is possible.
+Use nonnegative integers for dimensions. Omit both for a width of 320. Set one positive dimension to scale by that axis. In legacy mode, when both are positive, the larger number determines the axis and height wins ties. For example, an 800 × 400 input with width 200 and height 300 becomes 600 × 300. Setting both to zero keeps the original size. Upscaling is possible.
 
-Each side is at least one pixel. Output and intermediate canvases are limited to 32,767 pixels per side and 268,435,456 pixels total. Browsers can impose smaller limits. Reduce the target size or reSample if allocation fails. The worker skips intermediate steps at or above the original size. Canvas output bypasses encoding, so format and quality have no effect on it.
+Each side is at least one pixel. Output and intermediate canvases are limited to 32,767 pixels per side and 268,435,456 pixels total. Browsers can impose smaller limits. Reduce the target size or resample if allocation fails. The worker skips intermediate steps at or above the original size. Canvas output bypasses encoding, so format and quality have no effect on it.
+
+## Fitting, cropping and cancellation
+
+With two positive dimensions, `contain` preserves aspect ratio inside the bounds without padding, `cover` crops around the center to fill the box, and `fill` stretches both axes independently. With one positive dimension all modes preserve aspect ratio. Set `withoutEnlargement: true` to cap upscaling. The result may be smaller than requested. Fill caps each axis separately.
+
+The optional crop is applied before fitting. Use nonnegative integer coordinates from the top left and positive integer dimensions. The entire rectangle must fit inside the source. The old `reSample` spelling remains supported. `resample` takes precedence.
+
+You can also pass an HTMLImageElement, ImageBitmap or OffscreenCanvas. The library waits for image decoding and leaves caller-owned bitmaps and canvases usable.
+
+```js
+const controller = new AbortController()
+const task = imageResize(document.querySelector('img'), {
+  width: 200, height: 200, fit: 'cover', withoutEnlargement: true,
+  crop: { x: 0, y: 0, width: 400, height: 300 },
+  resample: 2, signal: controller.signal, outputType: 'blob',
+})
+// Call controller.abort() from a cancel button.
+try {
+  const blob = await task
+  console.log(blob.size)
+} catch (error) {
+  if (error.code !== 'ABORTED') throw error
+}
+```
+
+Cancellation rejects the pending call with AbortError and terminates its worker. Browser decoding or canvas conversion already in progress may still finish. The library discards late results.
+
+Use `error.code` to distinguish INVALID_OPTIONS, INVALID_SOURCE, UNSUPPORTED, FETCH_FAILED, DECODE_FAILED, RESIZE_FAILED (including out-of-bounds crops), ENCODE_FAILED, WORKER_FAILED and ABORTED. Types include ResizeError and ResizeErrorCode.
 
 ## TypeScript
 

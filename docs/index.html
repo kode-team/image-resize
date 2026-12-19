@@ -6,7 +6,7 @@
 <meta http-equiv="X-UA-Compatible" content="ie=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="./favicon.ico"/>
-  <script type="module" crossorigin src="./index-CP-Ki09V.js"></script>
+  <script type="module" crossorigin src="./index-Boxh9OOW.js"></script>
   <link rel="stylesheet" crossorigin href="./index-BXKE_n_N.css">
 </head>
 <body>
@@ -121,14 +121,42 @@
               <label class="field-inline">
                 <span>리샘플링 횟수:</span>
                 <label class="input-select">
-                  <select name="reSample" id="form_reSample"></select>
+                  <select name="resample" id="form_resample"></select>
                 </label>
+              </label>
+              <label class="field-inline">
+                <span>맞춤:</span>
+                <select name="fit">
+                  <option value="legacy">기존 방식</option>
+                  <option value="contain">비율 유지 (contain)</option>
+                  <option value="cover">중앙 자르기 (cover)</option>
+                  <option value="fill">채우기 (fill)</option>
+                </select>
+              </label>
+              <label class="field-inline">
+                <span>확대 방지:</span>
+                <select name="withoutEnlargement">
+                  <option value="false">끔</option>
+                  <option value="true">켬</option>
+                </select>
               </label>
               <label class="field-inline">
                 <span>배경색:</span>
                 <input name="bgColor" class="input-text" size="11"/>
               </label>
             </div>
+          </div>
+        </div>
+        <div class="field">
+          <p class="field__label">원본 자르기</p>
+          <div class="field__body">
+            <div class="field-inlines">
+              <label class="field-inline"><span>X</span><input name="cropX" class="input-text" size="4" placeholder="0"/></label>
+              <label class="field-inline"><span>Y</span><input name="cropY" class="input-text" size="4" placeholder="0"/></label>
+              <label class="field-inline"><span>영역 너비</span><input name="cropWidth" class="input-text" size="5"/></label>
+              <label class="field-inline"><span>영역 높이</span><input name="cropHeight" class="input-text" size="5"/></label>
+            </div>
+            <p class="field__description">왼쪽 위부터 픽셀 단위로 지정합니다. 모두 비우면 원본 전체를 사용합니다.</p>
           </div>
         </div>
         <div class="field">
@@ -150,6 +178,7 @@
     </fieldset>
     <nav class="form__submit">
       <button type="submit" class="button">이미지 변환</button>
+      <button type="button" id="cancel" hidden>작업 취소</button>
     </nav>
   </form>
   <p id="status" role="status"></p>

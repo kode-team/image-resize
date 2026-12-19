@@ -13,7 +13,21 @@ export function checkOptions(target = {})
   }
   if (target.height !== undefined && target.width === undefined) result.width = undefined
 
-  for (const key of ['width', 'height', 'quality', 'sharpen', 'reSample'])
+  if (target.resample === undefined && target.reSample !== undefined) result.resample = target.reSample
+  if (!['legacy', 'contain', 'cover', 'fill'].includes(result.fit)) throw new TypeError('Invalid fit.')
+  if (typeof result.withoutEnlargement !== 'boolean') throw new TypeError('Invalid withoutEnlargement.')
+  if (target.signal !== undefined && !(target.signal instanceof AbortSignal)) throw new TypeError('Invalid signal.')
+  if (target.crop !== undefined)
+  {
+    const { x, y, width, height } = target.crop ?? {}
+    if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 || width < 1 || height < 1)
+    {
+      throw new RangeError('Invalid crop rectangle.')
+    }
+    result.crop = { x, y, width, height }
+  }
+
+  for (const key of ['width', 'height', 'quality', 'sharpen', 'resample'])
   {
     const value = result[key]
     if (value === undefined) continue
@@ -23,10 +37,10 @@ export function checkOptions(target = {})
     }
     const number = Number(value)
     const fraction = key === 'quality' || key === 'sharpen'
-    const max = fraction ? 1 : key === 'reSample' ? MAX_RESAMPLE : Number.MAX_SAFE_INTEGER
+    const max = fraction ? 1 : key === 'resample' ? MAX_RESAMPLE : Number.MAX_SAFE_INTEGER
     if (!Number.isFinite(number) || number < 0 || number > max || (!fraction && !Number.isInteger(number)))
     {
-      throw new RangeError(`Invalid ${key}. Expected ${fraction ? 'a number' : 'an integer'} from 0 to ${max}.`)
+      throw new RangeError(`Invalid ${key === 'resample' ? 'resample (reSample)' : key}. Expected ${fraction ? 'a number' : 'an integer'} from 0 to ${max}.`)
     }
     result[key] = number
   }
@@ -40,7 +54,9 @@ export function checkSource(src)
 {
   if (typeof src === 'string' && src.trim()) return
   if (src instanceof Blob && src.size > 0) return
-  if (src instanceof HTMLCanvasElement && src.width && src.height) return
+  if (src instanceof HTMLImageElement && (src.currentSrc || src.src)) return
+  if ((src instanceof HTMLCanvasElement || src instanceof ImageBitmap || src instanceof OffscreenCanvas)
+    && src.width && src.height) return
   throw new TypeError('Invalid image data.')
 }
 

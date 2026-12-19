@@ -1,5 +1,5 @@
 import { checkCanvasSize, context2D } from './checks.js'
-import { getImageSize } from './numbers.js'
+import { getLayout } from './numbers.js'
 
 export function createCanvas(width, height)
 {
@@ -10,7 +10,7 @@ export function createCanvas(width, height)
 /**
  * 입력 비트맵의 소유권을 넘겨받아 첫 그리기 직후 해제한다.
  * @param {ImageBitmap} bitmap
- * @param {{ width?: number, height?: number, reSample: number, bgColor: string }} options
+ * @param {{ width?: number, height?: number, resample: number, bgColor: string, fit: string, withoutEnlargement: boolean, crop?: object }} options
  * @returns {OffscreenCanvas}
  */
 export function resize(bitmap, options)
@@ -18,9 +18,9 @@ export function resize(bitmap, options)
   let source = bitmap
   try
   {
-    const size = getImageSize(bitmap.width, bitmap.height, options.width, options.height)
-    let scale = 2 ** options.reSample
-    while (scale > 1 && (size.width * scale >= bitmap.width || size.height * scale >= bitmap.height))
+    const { size, region } = getLayout(bitmap.width, bitmap.height, options)
+    let scale = 2 ** options.resample
+    while (scale > 1 && (size.width * scale >= region.width || size.height * scale >= region.height))
     {
       scale /= 2
     }
@@ -33,9 +33,16 @@ export function resize(bitmap, options)
         ctx.fillStyle = options.bgColor
         ctx.fillRect(0, 0, canvas.width, canvas.height)
       }
-      ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
-      if (source === bitmap) bitmap.close()
-      else source.width = 0
+      if (source === bitmap)
+      {
+        ctx.drawImage(bitmap, region.x, region.y, region.width, region.height, 0, 0, canvas.width, canvas.height)
+        bitmap.close()
+      }
+      else
+      {
+        ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
+        source.width = 0
+      }
       source = canvas
       scale /= 2
     }

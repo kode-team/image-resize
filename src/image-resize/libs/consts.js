@@ -15,7 +15,9 @@ export const defaultOptions = Object.freeze({
   format: 'jpg',
   outputType: 'base64',
   quality: .75,
-  reSample: 2,
+  resample: 2,
+  fit: 'legacy',
+  withoutEnlargement: false,
   sharpen: 0,
   bgColor: 'transparent',
 })

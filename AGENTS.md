@@ -27,16 +27,16 @@
 
 ## 호출 흐름
 
-1. 메인 스레드에서 옵션, 브라우저 API, 입력을 검사하고 캔버스 입력을 Blob으로 변환한 뒤 호출마다 Vite의 `?worker&inline`으로 번들된 워커를 생성한다. 입력은 문자열, File, Blob, HTMLCanvasElement다. 입력과 옵션을 `START` 메시지로 보낸다.
+1. 메인 스레드에서 옵션, 브라우저 API, 입력을 검사하고 캔버스 입력을 Blob으로 변환한 뒤 호출마다 Vite의 `?worker&inline`으로 번들된 워커를 생성한다. 입력은 문자열, File, Blob, HTMLCanvasElement, HTMLImageElement, ImageBitmap, OffscreenCanvas다. 새 이미지 입력은 복제한 비트맵만 전송한다. AbortSignal은 메인 스레드에서 처리한다. 입력과 옵션을 `START` 메시지로 보낸다.
 2. 워커는 문자열을 fetch로 읽는다. 외부 URL은 CORS 허용 여부를 확인한다. File과 Blob은 createImageBitmap에 직접 전달한다.
 3. 워커의 `libs/canvas.js`가 OffscreenCanvas를 직접 생성한다. 첫 그리기 후 입력 비트맵을 닫고, 중간 캔버스는 다음 단계에서 사용한 직후 너비를 0으로 설정한다. 메인 스레드도 출력 비트맵을 그린 뒤 닫는다.
 4. 워커는 크기 계산 → 리샘플링 → 선택적 선명도 필터 → 출력 순으로 처리한다. `END` 수신 시 메인 스레드는 데이터 URL 문자열 또는 Blob을 그대로 반환하고 ImageBitmap은 HTMLCanvasElement로 그려 반환한다. `ERROR` 메시지는 Promise 거부로 이어진다.
 
 ## 실제 옵션 동작
 
-- 옵션 생략 시 너비 320을 기준으로 높이를 계산한다. 라이브러리와 데모는 `defaultOptions`를 공유하며 높이 기본값은 `undefined`다. 나머지 기본값은 `format: 'jpg'`, `outputType: 'base64'`, `quality: 0.75`, `reSample: 2`, `sharpen: 0`, `bgColor: 'transparent'`다.
-- 양수인 한 축만 지정하면 해당 축에 맞춘다. 두 축이 모두 양수면 숫자가 더 큰 축을 선택하고 동률이면 높이를 선택한다. 지정한 사각형을 벗어나거나 원본보다 커질 수 있다. 계산한 각 변은 최소 1픽셀이다. 동작 변경 전 호환성을 확인한다.
-- reSample은 0~4의 정수다. 목표 크기의 2ⁿ배부터 시작하되 원본 이상인 중간 단계는 건너뛴다. 배경색은 마지막 단계에 한 번 적용한다.
+- 옵션 생략 시 너비 320을 기준으로 높이를 계산한다. 라이브러리와 데모는 `defaultOptions`를 공유하며 높이 기본값은 `undefined`다. 나머지 기본값은 `format: 'jpg'`, `outputType: 'base64'`, `quality: 0.75`, `resample: 2`, `sharpen: 0`, `bgColor: 'transparent'`다.
+- 기본 fit(legacy)에서 양수인 한 축만 지정하면 해당 축에 맞춘다. 두 축이 모두 양수면 숫자가 더 큰 축을 선택하고 동률이면 높이를 선택한다. 지정한 사각형을 벗어나거나 원본보다 커질 수 있다. 계산한 각 변은 최소 1픽셀이다. 동작 변경 전 호환성을 확인한다.
+- crop을 먼저 적용하고 fit과 withoutEnlargement를 적용한다. resample(기존 reSample도 허용)은 0~4의 정수다. 목표 크기의 2ⁿ배부터 시작하되 원본 이상인 중간 단계는 건너뛴다. 배경색은 마지막 단계에 한 번 적용한다.
 - jpg, png, webp 형식과 quality는 base64 및 blob 인코딩에 사용한다. canvas 출력은 인코딩을 건너뛴다.
 
 ## 실행 및 검증

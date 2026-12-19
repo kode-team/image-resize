@@ -18,7 +18,7 @@ test('중간 캔버스 할당 실패 시 입력과 직전 캔버스를 해제한
   }
   try
   {
-    expect(() => resize(bitmap, { width: 4, reSample: 4 })).toThrow('allocation failed')
+    expect(() => resize(bitmap, { width: 4, resample: 4 })).toThrow('allocation failed')
     expect(closed).toBe(1)
     expect(canvases).toHaveLength(1)
     expect(canvases[0].width).toBe(0)

@@ -12,7 +12,7 @@ let upload
 const fields = $form.elements
 for (let i = 0; i <= MAX_RESAMPLE; i++)
 {
-  fields.reSample.add(new Option(String(i), String(i)))
+  fields.resample.add(new Option(String(i), String(i)))
 }
 for (const [name, value] of Object.entries(defaultOptions))
 {
@@ -20,6 +20,7 @@ for (const [name, value] of Object.entries(defaultOptions))
 }
 
 const $el = {
+  cancel: document.getElementById('cancel'),
   fieldset: $form.querySelector('fieldset'),
   submit: document.querySelector('.form__submit > button[type=submit]'),
   fileUpload: document.getElementById('file-upload'),
@@ -84,6 +85,7 @@ async function compare(input, options)
 {
   const start = performance.now()
   const output = await imageResize(input, options)
+  $el.cancel.hidden = true
   const elapsed = performance.now() - start
   const [before, after] = await Promise.all([preview(input, '원본'), preview(output, '결과')])
   const isCanvas = output instanceof HTMLCanvasElement
@@ -114,29 +116,40 @@ async function onSubmitForm(event)
 {
   event.preventDefault()
   if ($el.submit.disabled) return
-  const { url, ...options } = Object.fromEntries(new FormData($form))
+  const { url, cropX, cropY, cropWidth, cropHeight, ...options } = Object.fromEntries(new FormData($form))
+  if (cropX || cropY || cropWidth || cropHeight)
+  {
+    options.crop = { x: Number(cropX), y: Number(cropY), width: Number(cropWidth), height: Number(cropHeight) }
+  }
+  options.withoutEnlargement = options.withoutEnlargement === 'true'
   for (const key of ['width', 'height'])
   {
     if (!options[key].trim()) delete options[key]
   }
   clearComparison()
   statusText.textContent = ''
+  const controller = new AbortController()
+  options.signal = controller.signal
+  $el.cancel.hidden = false
+  $el.cancel.onclick = () => controller.abort()
   $el.submit.disabled = true
   $el.fieldset.disabled = true
   $el.submit.textContent = '처리 중…'
   try
   {
     if (!upload && !url.trim()) throw new Error('이미지 파일이나 주소를 입력해주세요.')
-    const input = upload || await fetchImageData(url.trim())
+    const input = upload || await fetchImageData(url.trim(), options.signal)
     await compare(input, options)
   }
   catch (error)
   {
     clearComparison()
-    statusText.textContent = `이미지 변환 실패 · ${error.message}`
+    statusText.textContent = options.signal.aborted ? '작업을 취소했습니다.' : `이미지 변환 실패 · ${error.message}`
   }
   finally
   {
+    $el.cancel.hidden = true
+    $el.cancel.onclick = null
     $el.fieldset.disabled = false
     $el.submit.disabled = false
     $el.submit.textContent = '이미지 변환'

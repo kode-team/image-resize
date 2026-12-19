@@ -85,18 +85,18 @@
 
 ## 7단계 · API 확장
 
-- [ ] C01 reSample 등 옵션 이름의 표기 방식을 통일하고 기존 이름의 호환 방안을 마련한다.
-- [ ] C02 contain, cover, fill 크기 조절 방식을 지원한다.
-- [ ] C03 원본보다 크게 확대하지 않는 옵션을 추가한다.
-- [ ] C07 호출자가 오류 종류를 구분할 수 있도록 오류 코드를 정의한다.
-- [ ] C08 AbortSignal을 통한 작업 취소와 리소스 정리를 지원한다.
-- [ ] C09 HTMLImageElement, ImageBitmap, OffscreenCanvas 입력을 지원한다.
+- [x] C01 reSample 등 옵션 이름의 표기 방식을 통일하고 기존 이름의 호환 방안을 마련한다.
+- [x] C02 contain, cover, fill 크기 조절 방식을 지원한다.
+- [x] C03 원본보다 크게 확대하지 않는 옵션을 추가한다.
+- [x] C07 호출자가 오류 종류를 구분할 수 있도록 오류 코드를 정의한다.
+- [x] C08 AbortSignal을 통한 작업 취소와 리소스 정리를 지원한다.
+- [x] C09 HTMLImageElement, ImageBitmap, OffscreenCanvas 입력을 지원한다.
 
 ### 추가 기능 후보
 
 필요한 기능을 선택해 진행한다. 미채택 후보는 단계 완료 조건에서 제외한다.
 
-- [ ] H01 이미지 영역 자르기
+- [x] H01 이미지 영역 자르기
 - [ ] H02 회전과 좌우·상하 반전
 - [ ] H03 EXIF Orientation 처리 검증 및 보완
 - [ ] H04 AVIF 출력 지원

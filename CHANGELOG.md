@@ -2,6 +2,8 @@
 
 ## 미출시
 
+- fit, withoutEnlargement, crop, AbortSignal과 오류 코드를 지원한다. resample은 기존 reSample과 함께 사용할 수 있으며 새 이름이 우선한다.
+- HTMLImageElement, ImageBitmap, OffscreenCanvas 입력과 데모 맞춤·자르기·취소 기능을 추가했다.
 - 출력 형식에 따라 반환 타입을 추론한다. Source, Options, OutputType, OutputMap 타입을 공개한다.
 - CommonJS 진입점을 imageResize.cjs로 분리했다. 브라우저용 UMD와 ESM은 기존 파일명을 유지한다.
 - 이미지 디코딩과 리샘플링을 워커에서 처리하고 중간 캔버스 할당을 줄였다. 반투명 배경은 마지막 단계에서 한 번만 합성한다.

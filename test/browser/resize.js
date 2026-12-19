@@ -53,6 +53,7 @@ export async function verify(page)
   assert.deepEqual(results.background, [255, 0, 0, 255])
 
   await verifyFailures(page)
+  await verifyExtensions(page)
 }
 
 async function verifyFailures(page)
@@ -68,6 +69,8 @@ async function verifyFailures(page)
     size: /canvas size/,
     worker: /worker failed/i,
     message: /deserialize/,
+    aborted: /aborted/,
+    preAborted: /aborted/,
     success: /^resolved$/,
   }
   for (const [scenario, expected] of Object.entries(cases))
@@ -87,6 +90,9 @@ async function verifyFailures(page)
       if (scenario === 'size') options.width = 40000
       if (scenario === 'encoding') src.toBlob = callback => callback(null)
 
+      const controller = new AbortController()
+      options.signal = controller.signal
+      if (scenario === 'preAborted') controller.abort()
       const originalWorker = Worker
       const originalCanvas = OffscreenCanvas
       let created = 0
@@ -99,7 +105,8 @@ async function verifyFailures(page)
         postMessage(...args) {
           if (scenario === 'worker') return this.dispatchEvent(new ErrorEvent('error', { message: 'Worker failed' }))
           if (scenario === 'message') return this.dispatchEvent(new MessageEvent('messageerror'))
-          return super.postMessage(...args)
+          super.postMessage(...args)
+          if (scenario === 'aborted') controller.abort()
         }
         terminate() {
           terminated++
@@ -109,11 +116,15 @@ async function verifyFailures(page)
       if (scenario === 'unsupported') window.OffscreenCanvas = undefined
       try
       {
+        let code
         const status = await Promise.race([
-          resizeImage(inputs[scenario] ?? src, options).then(() => 'resolved', error => error.message),
+          resizeImage(inputs[scenario] ?? src, options).then(() => 'resolved', error => {
+            code = error.code
+            return error.message
+          }),
           new Promise(resolve => setTimeout(() => resolve('timeout'), 5000)),
         ])
-        return { status, created, terminated }
+        return { status, created, terminated, code }
       }
       finally
       {
@@ -122,7 +133,13 @@ async function verifyFailures(page)
       }
     }, scenario)
     assert.match(result.status, expected, scenario + ' ' + result.status)
-    const count = ['source', 'invalid', 'unsupported', 'encoding'].includes(scenario) ? 0 : 1
+    const codes = {
+      corrupt: 'DECODE_FAILED', network: 'FETCH_FAILED', http: 'FETCH_FAILED', invalid: 'INVALID_OPTIONS',
+      source: 'INVALID_SOURCE', unsupported: 'UNSUPPORTED', encoding: 'INVALID_SOURCE', size: 'RESIZE_FAILED',
+      worker: 'WORKER_FAILED', message: 'WORKER_FAILED', aborted: 'ABORTED', preAborted: 'ABORTED',
+    }
+    assert.equal(result.code, codes[scenario], scenario)
+    const count = ['source', 'invalid', 'unsupported', 'encoding', 'preAborted'].includes(scenario) ? 0 : 1
     assert.equal(result.created, count, scenario)
     assert.equal(result.terminated, count, scenario)
   }
@@ -198,4 +215,40 @@ export async function benchmark()
   reuse = false
   for (const worker of idle) worker.terminate()
   return rows
+}
+
+async function verifyExtensions(page)
+{
+  const results = await page.evaluate(async () => {
+    const src = new OffscreenCanvas(8, 4)
+    const ctx = src.getContext('2d')
+    ctx.fillStyle = 'red'
+    ctx.fillRect(0, 0, 8, 4)
+    ctx.fillStyle = 'blue'
+    ctx.fillRect(2, 0, 4, 4)
+    const bitmap = await createImageBitmap(src)
+    const img = new Image()
+    img.src = URL.createObjectURL(await src.convertToBlob())
+    const options = { width: 4, height: 4, outputType: 'canvas', resample: 0 }
+    const results = []
+    for (const input of [src, bitmap, img])
+    {
+      for (const fit of ['contain', 'cover', 'fill'])
+      {
+        const canvas = await resizeImage(input, { ...options, fit })
+        const pixel = canvas.getContext('2d').getImageData(0, 0, 1, 1).data
+        results.push([canvas.width, canvas.height, pixel[2]])
+      }
+    }
+    const crop = { x: 6, y: 1, width: 2, height: 2 }
+    const output = await resizeImage(bitmap, { ...options, crop, withoutEnlargement: true })
+    results.push([output.width, output.height, output.getContext('2d').getImageData(0, 0, 1, 1).data[0]])
+    results.push([bitmap.width, src.width])
+    results.push(await resizeImage(src, { crop: { ...crop, x: 7 } }).catch(error => error.code))
+    bitmap.close()
+    URL.revokeObjectURL(img.src)
+    return results
+  })
+  const expected = [[4, 2, 0], [4, 4, 255], [4, 4, 0]]
+  assert.deepEqual(results, [...expected, ...expected, ...expected, [2, 2, 255], [8, 8], 'RESIZE_FAILED'])
 }

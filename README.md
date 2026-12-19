@@ -2,7 +2,7 @@
 
 [English](https://github.com/kode-team/image-resize/blob/main/README.en.md) · [데모](https://kode-team.github.io/image-resize/)
 
-브라우저에서 Web Worker와 OffscreenCanvas로 이미지의 가로세로 비율을 유지하면서 크기를 조절한다. 런타임 패키지 의존성은 없다.
+브라우저에서 Web Worker와 OffscreenCanvas로 이미지의 기본적으로 가로세로 비율을 유지하면서 크기를 조절한다. 런타임 패키지 의존성은 없다.
 
 ## 데모 사용법
 
@@ -106,23 +106,65 @@ canvas.toBlob(blob => {
 |   format   | string |     `jpg`     | 출력할 포맷. `png,jpg,jpeg,webp`                                  |
 | outputType | string |   `base64`    | 출력방식. `base64,canvas,blob`                              |
 |  quality   | number |    `0.75`     | JPEG·WebP 인코딩 품질(0~1)                                     |
-|  reSample  | number |      `2`      | 리샘플링 횟수. 수치가 높을수록 경계선이 부드러워지지만 처리속도는 느려진다. 최대 4까지 적용된다. |
+|  resample  | number |      `2`      | 리샘플링 횟수. 수치가 높을수록 경계선이 부드러워지지만 처리속도는 느려진다. 최대 4까지 적용된다. |
+| fit | string | `legacy` | legacy, contain, cover, fill 중 선택 |
+| withoutEnlargement | boolean | `false` | 원본 또는 잘라낸 영역보다 크게 확대하지 않음 |
+| crop | object | `undefined` | 원본 픽셀 영역 { x, y, width, height } |
+| signal | AbortSignal | `undefined` | 입력 준비 또는 워커 처리 중 취소 |
 |  sharpen   | number |      `0`      | 선명함의 강도                                                 |
 |  bgColor   | string | `transparent` | 캔버스 배경색 (배경이 투명한 이미지를 사용하면 영향을 받을 수 있다.)                |
 
 ### 사이즈 값 조정
 
+`fit`을 생략하거나 `legacy`로 지정하면 기존 규칙을 사용한다.
+
 - 너비와 높이를 모두 생략하면 너비 320을 사용한다. 한 축만 양수이면 그 축을 기준으로 비율을 유지한다.
 - 두 값이 모두 양수이면 더 큰 값을 기준으로 한다. 같으면 높이를 선택한다. 예를 들어 800×400 이미지에 너비 200, 높이 300을 지정하면 600×300이 된다.
 - 0은 해당 축을 사용하지 않는다는 뜻이다. 두 값이 모두 0이면 원본 크기를 유지한다. 계산한 각 변은 최소 1픽셀이다.
 
+너비와 높이가 모두 양수일 때 다음 세 가지 방식을 선택할 수 있다. 한 축만 지정하면 모두 해당 축에 맞춰 비율을 유지한다.
+
+| fit | 동작 | 800×400 원본, 200×200 지정 |
+| --- | --- | --- |
+| contain | 비율을 유지하며 범위 안에 맞춘다. 여백을 추가하지 않는다. | 200×100 |
+| cover | 중앙을 기준으로 잘라 지정한 크기를 채운다. | 200×200 |
+| fill | 비율과 무관하게 두 축을 각각 맞춘다. | 200×200 |
+
+`withoutEnlargement: true`이면 확대가 필요한 경우 결과가 목표보다 작아질 수 있다. fill은 각 축을 따로 제한한다. crop은 맞춤 처리 전에 적용한다. 왼쪽 위 기준 좌표는 0 이상의 정수, 너비와 높이는 양의 정수이며 영역 전체가 원본 안에 있어야 한다.
+
+기존 `reSample` 옵션도 계속 지원한다. 두 이름을 함께 쓰면 `resample`을 우선한다.
+
+### 새 입력 형식과 취소
+
+HTMLImageElement, ImageBitmap, OffscreenCanvas도 직접 전달할 수 있다. 이미지 요소는 디코딩을 기다린다. 호출자가 넘긴 비트맵이나 캔버스는 닫거나 전송하지 않는다.
+
+```js
+const controller = new AbortController()
+const task = imageResize(document.querySelector('img'), {
+  width: 200, height: 200, fit: 'cover', withoutEnlargement: true,
+  crop: { x: 0, y: 0, width: 400, height: 300 },
+  resample: 2, signal: controller.signal, outputType: 'blob',
+})
+// 취소 버튼에서 controller.abort()를 호출한다.
+try {
+  const blob = await task
+  console.log(blob.size)
+} catch (error) {
+  if (error.code !== 'ABORTED') throw error
+}
+```
+
+취소하면 대기 중인 호출이 AbortError로 거부되고 실행 중인 워커가 종료된다. 브라우저가 이미 시작한 이미지 디코딩이나 캔버스 변환은 자체적으로 끝날 수 있다. 결과는 사용하지 않는다.
+
+`error.code`로 옵션(INVALID_OPTIONS), 입력(INVALID_SOURCE), 미지원 환경(UNSUPPORTED), 요청(FETCH_FAILED), 디코딩(DECODE_FAILED), 크기 조절·영역 초과(RESIZE_FAILED), 출력(ENCODE_FAILED), 워커 통신(WORKER_FAILED), 취소(ABORTED)를 구분한다. TypeScript에서는 ResizeError와 ResizeErrorCode 타입을 사용할 수 있다.
+
 ### 입력 검증과 오류
 
-너비와 높이는 0 이상의 정수, `reSample`은 0~4의 정수, `quality`와 `sharpen`은 0~1의 유한한 수를 사용한다.
+너비와 높이는 0 이상의 정수, `resample`은 0~4의 정수, `quality`와 `sharpen`은 0~1의 유한한 수를 사용한다.
 이전 버전에서 잘못된 값을 0으로 변환하거나 범위 안으로 보정하던 경우에도 이제 Promise가 거부된다. 값이 없는 입력은 해당 옵션을 생략하거나 크기 옵션에 한해 0을 전달한다.
 
 생성하는 중간 및 출력 캔버스는 각 변은 최대 32,767픽셀, 면적은 최대 268,435,456픽셀로 제한한다. 브라우저의 실제 한도는 더 낮을 수 있다.
-원본 크기 이상인 중간 단계는 생략한다. 배경색은 출력 크기에서 한 번만 적용한다. 중간 캔버스가 너무 크면 `reSample` 또는 목표 크기를 줄인다. HTTP 요청, 이미지 디코딩, 워커 통신, 캔버스 생성 오류는 호출부에서 `try/catch`로 처리한다.
+원본 크기 이상인 중간 단계는 생략한다. 배경색은 출력 크기에서 한 번만 적용한다. 중간 캔버스가 너무 크면 `resample` 또는 목표 크기를 줄인다. HTTP 요청, 이미지 디코딩, 워커 통신, 캔버스 생성 오류는 호출부에서 `try/catch`로 처리한다.
 
 ### 배경색
 
