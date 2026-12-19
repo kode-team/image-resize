@@ -18,7 +18,7 @@
 ```
 npm install image-resize
 yarn add image-resize
-bun add -d image-resize
+bun add image-resize
 ```
 
 
@@ -43,9 +43,10 @@ let res = await imageResize('image.jpg', {
 <script src="imageResize.umd.js"></script>
 
 <script>
-let res = await imageResize('image.jpg', {
-  format: 'png',
-  width: 640,
+imageResize('image.jpg', { width: 640 }).then(src => {
+  const image = new Image()
+  image.src = src
+  document.body.append(image)
 })
 </script>
 ```
@@ -107,18 +108,45 @@ let res = await imageResize('image.jpg', {
 - `canvas`: canvas 엘리먼트
 
 
+## TypeScript
+
+```ts
+import imageResize, { type Options, type Source } from 'image-resize'
+
+async function convert(src: Source) {
+  const options = { outputType: 'blob', format: 'webp' } satisfies Options
+  const file = await imageResize(src, options) // Blob
+  const url = await imageResize(src) // string
+  const canvas = await imageResize(src, { outputType: 'canvas' }) // HTMLCanvasElement
+  return { file, url, canvas }
+}
+```
+
+출력 형식이 실행 중 결정되는 `Options` 변수는 가능한 결과의 유니온 타입을 반환한다.
+CommonJS에서는 `const imageResize = require('image-resize')`로 불러온다. 이미지 변환은 브라우저 API가 있는 환경에서 실행한다.
+
 ## Development
 
-이 도구를 직접 수정할 수 있다.  
-`/src`에 있는 소스를 수정하고 다음과 같이 cli 명령을 통하여 빌드할 수 있다.
+Node.js 24와 npm, Bun 1.4.5를 기준으로 개발한다. 의존성 변경은 Bun으로 처리하고 `package.json`과 `bun.lock`을 함께 검토한다. CI에서는 잠금 파일 변경 없이 설치한다.
 
+```sh
+bun install --frozen-lockfile
+bun run playwright install chromium --only-shell
+bun run dev
 ```
-// development
-npm run dev
 
-// production
-npm run build
+| 명령 | 용도 |
+| --- | --- |
+| `bun run lint` | JavaScript 정적 분석 |
+| `bun run test` | 단위, 브라우저, 모듈과 타입 검사 |
+| `bun run build:demo` | GitHub Pages용 docs/ 갱신 |
+| `bun run build:lib` | libs/에 ESM, UMD, CommonJS, 타입 선언과 소스맵 생성 |
+| `bun run build` | 데모와 라이브러리 순서로 빌드 |
+| `bun run preview` | 빌드된 데모 미리보기 |
+| `bun run check:package` | 현재 libs/를 포함한 npm 압축 파일과 설치 결과 검증 |
 
-// preview
-npm run preview
-```
+### 배포 준비
+
+`docs/`와 `libs/`는 Git으로 관리한다. 데모 배포 시 `docs/`를, 라이브러리 배포 시 `libs/`를 다시 빌드하고 이전 해시 파일 삭제까지 함께 커밋한다. npm에는 `libs/`와 패키지 메타데이터, README, LICENSE만 포함한다.
+
+`npm pack`과 `npm publish`의 prepack 단계는 라이브러리를 다시 빌드하고 패키지 검사를 실행한다. 검사에서는 파일 목록, 압축 크기(100 KiB 이하), 소스맵, 오프라인 설치 후 import·require 및 타입 해석을 확인한다. 100 KiB는 현재 프로젝트의 용량 관리 기준이다. 버전과 변경 이력은 저장소의 `CHANGELOG.md`를 참고한다.

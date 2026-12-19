@@ -10,7 +10,7 @@
 | 옵션 기본값과 메시지 이름 | `src/image-resize/libs/consts.js` |
 | 크기 계산, 단계별 축소 | `src/image-resize/libs/numbers.js`, `src/image-resize/libs/canvas.js` |
 | 파일 변환, 선명도, 인코딩 | `src/image-resize/libs/`의 `files.js`, `filter-sharpen.js`, `output.js` |
-| 사용 예시와 타입 | `README.md`, 루트 `types.d.ts` |
+| 사용 예시와 타입 | `README.md`, 루트 `types.d.ts`와 `types.d.cts` |
 | 데모 UI | `src/demo/index.html`, `index.js`, `index.css`, `libs.js` |
 
 공개 옵션을 바꾸면 기본값, 정규화, 워커 처리, 진입점 JSDoc, 타입 선언, README와 데모 폼을 함께 확인한다. 개선 작업은 [TODO.md](./TODO.md)의 단계와 ID를 참고하고, 검증이 끝난 항목만 체크한다.
@@ -21,7 +21,7 @@
 - **JavaScript** — 문자열은 작은따옴표를 사용하고 문장 끝 세미콜론은 생략한다. 재할당이 없으면 `const`, 재할당이 필요하면 `let`을 쓴다. 여러 줄 객체와 배열의 마지막 항목에도 쉼표를 붙인다.
 - **중괄호** — 함수 선언과 여러 줄 제어문은 여는 중괄호를 다음 줄에 둔다. 화살표 함수는 `=> {`처럼 같은 줄에 둔다. 짧은 조기 반환은 `if (!value) return`처럼 한 줄로 쓸 수 있다.
 - **이름** — 함수와 변수는 camelCase, 여러 단어로 된 JS 파일은 `filter-sharpen.js`처럼 kebab-case로 쓴다. 워커 메시지 이름은 `WORKER_MESSAGE.START` 형식을 따른다. 기존 공개 옵션의 철자와 대소문자는 유지한다.
-- **모듈과 타입** — ES 모듈을 사용하고 상대 경로 import에 `.js` 확장자를 적는다. 공개 함수의 JSDoc에 매개변수, 선택 여부, 반환 타입을 기록하고 루트 `types.d.ts`와 맞춘다.
+- **모듈과 타입** — ES 모듈을 사용하고 상대 경로 import에 `.js` 확장자를 적는다. 공개 함수의 JSDoc에 매개변수, 선택 여부, 반환 타입을 기록하고 루트 `types.d.ts`와 `types.d.cts`와 맞춘다.
 - **데모 CSS** — 선택자와 같은 줄에 여는 중괄호를 두고 속성마다 한 줄씩 작성한다. 선언 끝에 세미콜론을 붙이고 공통 색상과 크기는 기존 CSS 변수를 우선 사용한다.
 - **수정 범위** — 변경한 코드에 위 규칙을 적용한다. 관련 없는 코드의 일괄 포맷 변경은 피한다.
 
@@ -45,19 +45,12 @@
 
 에이전트가 작성하는 모든 테스트 코드는 프로젝트 루트의 `test/` 디렉터리에 저장한다. 디렉터리가 없으면 테스트를 작성할 때 생성한다.
 
-루트에서 `bun install`로 의존성을 설치하고 `bun run dev`로 데모를 실행한다. 서버 설정은 `.env`와 `vite.config/vite.docs.js`를 참고한다. 데모는 소스를 직접 가져오므로 패키지 진입점까지 검증하려면 별도 확인이 필요하다.
+루트에서 `bun install --frozen-lockfile`로 의존성을 설치하고 `bun run dev`로 데모를 실행한다. 서버 설정은 `.env`와 `vite.config/vite.docs.js`를 참고한다. 데모는 소스를 직접 가져오므로 패키지 진입점까지 검증하려면 별도 확인이 필요하다.
 
-**빌드 주의** — `bun run build`의 prebuild는 Git이 추적하는 `docs/`와 `libs/`를 삭제한다. 이후 데모와 ES·UMD 번들을 생성하고 루트 타입 선언을 libs로 복사한다. 생성물은 소스에서 재생성한다. `bun run preview`는 빌드된 데모를 제공한다.
+**빌드 주의** — `bun run build:demo`는 `docs/`, `bun run build:lib`는 `libs/`를 각각 비우고 생성한다. `bun run build`는 둘 다 실행한다. 두 디렉터리는 Git으로 추적하며 배포할 때 해당 산출물과 삭제된 이전 파일을 함께 반영한다. 작업 중 기존 산출물을 보존하려면 임시 디렉터리에서 빌드하는 `bun run test`를 사용한다.
 
-기존 생성물을 보존하며 번들만 확인하려면 다음 명령을 사용한다.
-
-```sh
-out=$(mktemp -d) &&
-bun run --bun vite build --config vite.config/vite.docs.js --outDir "$out/docs" &&
-bun run --bun vite build --config vite.config/vite.libs.js --outDir "$out/libs"
-```
-
-- 배포 전 package.json의 main, module, exports, types와 실제 파일명을 대소문자까지 비교한다. Git에 기록된 `ImageResize.*.js`와 현재 빌드 설정의 `imageResize.*.js`는 첫 글자가 다르다.
+- Node.js 24, npm과 Bun 1.4.5가 기준이다. 의존성 변경에는 Bun을 사용하고 `bun.lock`을 함께 관리한다.
+- 라이브러리 빌드 후 `bun run check:package`로 압축 파일을 검사한다. npm prepack에서도 빌드와 검사를 실행한다. 패키지 파일명은 `imageResize.es.js`, `imageResize.umd.js`, `imageResize.cjs`다. 버전 정책은 `CHANGELOG.md`를 따른다.
 - Node.js와 Bun을 설치하고 최초 1회 `bun run playwright install chromium --only-shell`을 실행한다. `bun run test`로 단위 테스트, 임시 번들의 ESM 로딩과 TypeScript 타입 검사, Chromium 통합 테스트를 실행한다. `bun test`만 실행하면 브라우저와 패키지 검증이 빠진다. 벤치마크는 `bun run bench`로 실행한다. [측정 기준](test/README.md)을 참고한다.
 - 크기 계산을 수정할 때 800×400 원본 기준으로 옵션 생략 → 320×160, 너비 200만 지정 → 200×100, 너비 200과 높이 300 지정 → 600×300을 현재 동작의 비교 기준으로 사용한다.
 - 브라우저에서 투명 PNG와 JPEG를 넣고 결과 크기, 배경색, 선명도, 데이터 URL 접두사, Blob.type, 캔버스 반환을 확인한다. 실패 경로는 잘못된 입력과 읽을 수 없는 URL로 검증한다. 워커를 생성한 경우 성공과 실패 모두 finally에서 한 번만 종료하는지 확인한다.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { verifyPackage } from './package/verify.js'
 import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,15 +24,7 @@ try
     build: { outDir, emptyOutDir: true },
   })
   await copyFile('package.json', join(pkg, 'package.json'))
-  await copyFile('types.d.ts', join(outDir, 'types.d.ts'))
-  await copyFile('test/package/consumer.ts', join(dir, 'consumer.ts'))
-  execFileSync('node_modules/.bin/tsc', [
-    '--strict', '--noEmit', '--module', 'esnext', '--moduleResolution', 'bundler',
-    join(dir, 'consumer.ts'),
-  ], { stdio: 'inherit' })
-  execFileSync(process.execPath, ['--input-type=module', '-e',
-    "import resize from 'image-resize'; if (typeof resize !== 'function') throw Error('ESM')",
-  ], { cwd: dir })
+  await verifyPackage(dir)
 
   browser = await chromium.launch()
   const page = await browser.newPage()

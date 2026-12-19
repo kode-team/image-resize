@@ -5,25 +5,34 @@
   "files": [
     "libs"
   ],
-  "main": "libs/imageResize.umd.js",
+  "main": "libs/imageResize.cjs",
   "module": "libs/imageResize.es.js",
   "exports": {
     ".": {
-      "types": "./libs/types.d.ts",
-      "import": "./libs/imageResize.es.js",
-      "require": "./libs/imageResize.umd.js"
+      "import": {
+        "types": "./libs/types.d.ts",
+        "default": "./libs/imageResize.es.js"
+      },
+      "require": {
+        "types": "./libs/types.d.cts",
+        "default": "./libs/imageResize.cjs"
+      },
+      "default": "./libs/imageResize.es.js"
     }
   },
   "type": "module",
   "types": "libs/types.d.ts",
   "scripts": {
     "dev": "bun run --bun vite --config vite.config/vite.docs.js",
-    "prebuild": "rm -rf ./docs && rm -rf ./libs",
-    "build": "bun run --bun vite build --emptyOutDir --config vite.config/vite.docs.js && bun run --bun vite build --emptyOutDir --config vite.config/vite.libs.js && cp types.d.ts libs",
+    "build": "bun run build:demo && bun run build:lib",
     "preview": "bun run --bun vite preview --config vite.config/vite.docs.js",
     "lint": "eslint .",
     "test": "bun test test/unit && node test/run.js",
-    "bench": "node test/run.js --bench"
+    "bench": "node test/run.js --bench",
+    "build:demo": "vite build --emptyOutDir --config vite.config/vite.docs.js",
+    "build:lib": "vite build --config vite.config/vite.libs.js",
+    "check:package": "node test/package/check.js",
+    "prepack": "bun run build:lib && bun run check:package"
   },
   "repository": {
     "type": "git",
@@ -60,5 +69,6 @@
     "playwright": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
-  }
+  },
+  "packageManager": "bun@1.4.5"
 }
