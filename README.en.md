@@ -140,6 +140,6 @@ bun run playwright install chromium --only-shell
 bun run dev
 ```
 
-Run `bun run lint`, `bun run test` and `bun run bench` for checks and benchmarks. Build the demo with `bun run build:demo`, the library with `bun run build:lib`, or both with `bun run build`. Use `bun run preview` for the built demo.
+Run `bun run test` for checks and `bun run bench` for benchmarks. Build the demo with `bun run build:demo`, the library with `bun run build:lib`, or both with `bun run build`. Use `bun run preview` for the built demo.
 
 Track docs/ and libs/ in Git. Run `bun run check:package` after building the library to validate the npm archive, size budget, source maps, offline installation, entry points and types. The npm prepack hook builds the library and runs these checks. See [CHANGELOG.md](./CHANGELOG.md) for versioning.

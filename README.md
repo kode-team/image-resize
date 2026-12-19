@@ -215,7 +215,6 @@ bun run dev
 
 | 명령 | 용도 |
 | --- | --- |
-| `bun run lint` | JavaScript 정적 분석 |
 | `bun run test` | 단위, 브라우저, 모듈과 타입 검사 |
 | `bun run build:demo` | GitHub Pages용 docs/ 갱신 |
 | `bun run build:lib` | libs/에 ESM, UMD, CommonJS, 타입 선언과 소스맵 생성 |
