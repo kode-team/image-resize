@@ -4,11 +4,36 @@ import { getLayout } from './numbers.js'
 export function createCanvas(width, height)
 {
   checkCanvasSize(width, height)
-  if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(width, height)
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  return canvas
+  return new OffscreenCanvas(width, height)
+}
+
+// 확대 보간이 선택 영역 밖의 픽셀을 참조하지 않도록 경계를 분리한다.
+function drawRegion(ctx, bitmap, region)
+{
+  const { x, y, width, height } = region
+  const { width: dw, height: dh } = ctx.canvas
+  const cropped = width < bitmap.width || height < bitmap.height
+  if (!cropped || (dw <= width && dh <= height))
+  {
+    ctx.drawImage(bitmap, x, y, width, height, 0, 0, dw, dh)
+    return
+  }
+
+  // cover의 소수점 좌표는 중간 캔버스 안에서도 같은 위치를 가리켜야 한다.
+  const left = Math.floor(x)
+  const top = Math.floor(y)
+  const w = Math.ceil(x + width) - left
+  const h = Math.ceil(y + height) - top
+  const clipped = createCanvas(w, h)
+  try
+  {
+    context2D(clipped).drawImage(bitmap, left, top, w, h, 0, 0, w, h)
+    ctx.drawImage(clipped, x - left, y - top, width, height, 0, 0, dw, dh)
+  }
+  finally
+  {
+    clipped.width = 0
+  }
 }
 
 /**
@@ -39,7 +64,7 @@ export function resize(bitmap, options)
       }
       if (source === bitmap)
       {
-        ctx.drawImage(bitmap, region.x, region.y, region.width, region.height, 0, 0, canvas.width, canvas.height)
+        drawRegion(ctx, bitmap, region)
         bitmap.close()
       }
       else
@@ -58,19 +83,4 @@ export function resize(bitmap, options)
     else source.width = 0
     throw error
   }
-}
-
-// 크기 조절 후 시계 방향으로 회전하고 출력 좌표계에서 반전한다.
-export function transform(source, { rotate = 0, flipX, flipY })
-{
-  if (!rotate && !flipX && !flipY) return source
-  const { width, height } = source
-  const target = rotate % 180 ? createCanvas(height, width) : createCanvas(width, height)
-  const ctx = context2D(target)
-  ctx.translate(target.width / 2, target.height / 2)
-  ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1)
-  ctx.rotate(rotate * Math.PI / 180)
-  ctx.drawImage(source, -width / 2, -height / 2)
-  source.width = 0
-  return target
 }

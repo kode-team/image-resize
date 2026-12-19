@@ -13,7 +13,7 @@ test('중간 캔버스 할당 실패 시 입력과 직전 캔버스를 해제한
       canvases.push(this)
     }
     getContext() {
-      return { drawImage() {} }
+      return { canvas: this, drawImage() {} }
     }
   }
   try

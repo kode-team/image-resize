@@ -84,12 +84,8 @@ test('맞춤 방식, 중앙 자르기와 확대 방지', () => {
     .toEqual({ width: 400, height: 400 })
 })
 
-test('회전, 반전, 목표 용량과 콜백 검증', () => {
-  for (const input of [
-    { rotate: 45 }, { flipX: 'false' }, { flipY: 1 }, { maxBytes: 0 }, { maxBytes: 1.5 },
-    { maxBytes: 100, outputType: 'canvas' }, { onProgress: 1 }, { avifEncoder: false },
-  ])
-  {
-    expect(() => checkOptions(input)).toThrow()
-  }
+test('비율 계산에서 정수 크기를 유지하고 실제 소수 부분만 내린다', () => {
+  expect(getImageSize(22, 22, 15)).toEqual({ width: 15, height: 15 })
+  expect(getImageSize(44, 22, undefined, 15)).toEqual({ width: 30, height: 15 })
+  expect(getImageSize(4, 3, 5).height).toBe(3.75)
 })

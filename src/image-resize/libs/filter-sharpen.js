@@ -1,4 +1,3 @@
-import { createCanvas } from './canvas.js'
 import { context2D } from './checks.js'
 
 /**
@@ -20,24 +19,20 @@ export default function filterSharpen(canvas, amount)
     const end = start + stride
     for (let i = start; i < end; i++)
     {
-      dst[i] = 5 * src[i]
+      // RGB만 보간한다. 레이어를 다시 합성하면 반투명 픽셀의 알파가 커진다.
+      if (i % 4 === 3)
+      {
+        dst[i] = src[i]
+        continue
+      }
+      const filtered = 5 * src[i]
         - (i >= start + 4 ? src[i - 4] : 0)
         - (i < end - 4 ? src[i + 4] : 0)
         - (y > 0 ? src[i - stride] : 0)
         - (y + 1 < height ? src[i + stride] : 0)
+      const clamped = Math.min(255, Math.max(0, filtered))
+      dst[i] = src[i] + (clamped - src[i]) * amount
     }
   }
-  const layer = createCanvas(width, height)
-  ctx.save()
-  try
-  {
-    context2D(layer).putImageData(result, 0, 0)
-    ctx.globalAlpha = amount
-    ctx.drawImage(layer, 0, 0)
-  }
-  finally
-  {
-    ctx.restore()
-    layer.width = 0
-  }
+  ctx.putImageData(result, 0, 0)
 }

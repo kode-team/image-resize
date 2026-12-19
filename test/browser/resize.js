@@ -65,6 +65,8 @@ async function verifyFailures(page)
     invalid: /width/,
     source: /Invalid image data/,
     unsupported: /createImageBitmap/,
+    noWorker: /Worker/,
+    noCanvas: /OffscreenCanvas/,
     encoding: /encoding failed/,
     size: /canvas size/,
     worker: /worker failed/i,
@@ -95,6 +97,7 @@ async function verifyFailures(page)
       if (scenario === 'preAborted') controller.abort()
       const originalWorker = Worker
       const originalDecode = createImageBitmap
+      const originalCanvas = OffscreenCanvas
       let created = 0
       let terminated = 0
       window.Worker = class extends originalWorker {
@@ -113,6 +116,8 @@ async function verifyFailures(page)
           super.terminate()
         }
       }
+      if (scenario === 'noWorker') window.Worker = undefined
+      if (scenario === 'noCanvas') window.OffscreenCanvas = undefined
       if (scenario === 'unsupported') window.createImageBitmap = undefined
       try
       {
@@ -130,16 +135,18 @@ async function verifyFailures(page)
       {
         window.Worker = originalWorker
         window.createImageBitmap = originalDecode
+        window.OffscreenCanvas = originalCanvas
       }
     }, scenario)
     assert.match(result.status, expected, scenario + ' ' + result.status)
     const codes = {
       corrupt: 'DECODE_FAILED', network: 'FETCH_FAILED', http: 'FETCH_FAILED', invalid: 'INVALID_OPTIONS',
       source: 'INVALID_SOURCE', unsupported: 'UNSUPPORTED', encoding: 'INVALID_SOURCE', size: 'RESIZE_FAILED',
+      noWorker: 'UNSUPPORTED', noCanvas: 'UNSUPPORTED',
       worker: 'WORKER_FAILED', message: 'WORKER_FAILED', aborted: 'ABORTED', preAborted: 'ABORTED',
     }
     assert.equal(result.code, codes[scenario], scenario)
-    const count = ['source', 'invalid', 'unsupported', 'encoding', 'preAborted'].includes(scenario) ? 0 : 1
+    const count = ['source', 'invalid', 'unsupported', 'noWorker', 'noCanvas', 'encoding', 'preAborted'].includes(scenario) ? 0 : 1
     assert.equal(result.created, count, scenario)
     assert.equal(result.terminated, count, scenario)
   }

@@ -19,6 +19,7 @@ export default defineConfig({
   build: {
     outDir: 'libs',
     sourcemap: true,
+    rolldownOptions: { output: { minify: true } },
     lib: {
       entry: 'src/image-resize/index.js',
       name: projectName,

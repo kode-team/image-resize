@@ -2,8 +2,10 @@
 
 ## 미출시
 
-- EXIF 방향 처리, 회전·반전, 원본 포맷 유지, AVIF 인코딩과 파일 용량 제한을 추가했다.
-- batch, metadata, onProgress와 워커를 사용할 수 없는 경우의 메인 스레드 처리 경로를 추가했다.
+- 자르기 확대 시 경계의 색상 번짐을 없애고 선명도 처리 시 픽셀의 알파값을 보존한다.
+- 비율 계산 오차로 정수 크기가 한 픽셀 줄어드는 문제를 수정했다.
+- 리사이즈와 자르기에 집중하도록 미출시 부가 API와 메인 스레드 대체 경로를 제거했다. Worker와 OffscreenCanvas가 필요하다.
+- JPEG 디코딩에서 EXIF 방향을 명시적으로 적용한다.
 - fit, withoutEnlargement, crop, AbortSignal과 오류 코드를 지원한다. resample은 기존 reSample과 함께 사용할 수 있으며 새 이름이 우선한다.
 - HTMLImageElement, ImageBitmap, OffscreenCanvas 입력과 데모 맞춤·자르기·취소 기능을 추가했다.
 - 출력 형식에 따라 반환 타입을 추론한다. Source, Options, OutputType, OutputMap 타입을 공개한다.

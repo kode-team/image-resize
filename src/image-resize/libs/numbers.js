@@ -19,11 +19,11 @@ export function getImageSize(width, height, targetWidth, targetHeight)
   if (targetWidth)
   {
     w = targetWidth
-    h = height * (targetWidth / width)
+    h = height * targetWidth / width
   }
   else if (targetHeight)
   {
-    w = width * (targetHeight / height)
+    w = width * targetHeight / height
     h = targetHeight
   }
   return {
@@ -52,13 +52,12 @@ export function getLayout(width, height, options)
     if (fit === 'fill') size = { width: tw, height: th }
     if (fit === 'cover')
     {
-      const ratio = Math.max(tw / w, th / h)
-      region.width = Math.min(w, tw / ratio)
-      region.height = Math.min(h, th / ratio)
+      if (tw * h > th * w) region.height = w * th / tw
+      else region.width = h * tw / th
       region.x += (w - region.width) / 2
       region.y += (h - region.height) / 2
       size = { width: tw, height: th }
-      if (withoutEnlargement && ratio > 1)
+      if (withoutEnlargement && (tw > w || th > h))
       {
         size = { width: region.width, height: region.height }
       }

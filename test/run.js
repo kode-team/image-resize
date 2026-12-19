@@ -1,4 +1,5 @@
-import { verifyFeatures } from './browser/features.js'
+import { verifyRegressions } from './browser/regressions.js'
+import { verifyOrientation } from './browser/orientation.js'
 import assert from 'node:assert/strict'
 import { verifyPackage } from './package/verify.js'
 import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
@@ -50,7 +51,8 @@ try
   else
   {
     await verify(page)
-    await verifyFeatures(page)
+    await verifyOrientation(page)
+    await verifyRegressions(page)
     await verifyDemo(page, dir)
     console.log('Browser and package checks passed')
   }
