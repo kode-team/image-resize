@@ -27,7 +27,7 @@
 
 ## 호출 흐름
 
-1. 메인 스레드에서 옵션을 정리하고 호출마다 Vite의 `?worker&inline`으로 번들된 워커를 생성한다. 입력은 문자열, File, Blob, HTMLCanvasElement다. 캔버스는 Blob으로 바꿔 `START` 메시지로 보낸다.
+1. 메인 스레드에서 옵션, 브라우저 API, 입력을 검사하고 캔버스 입력을 Blob으로 변환한 뒤 호출마다 Vite의 `?worker&inline`으로 번들된 워커를 생성한다. 입력은 문자열, File, Blob, HTMLCanvasElement다. 입력과 옵션을 `START` 메시지로 보낸다.
 2. 워커는 문자열을 fetch로 읽는다. 외부 URL은 CORS 허용 여부를 확인한다. File과 Blob은 데이터 URL을 거쳐 Blob으로 다시 변환한다. createImageBitmap으로 디코딩한 뒤 캔버스에 그린다.
 3. 워커가 `NEW_CANVAS`를 보내면 메인 스레드가 OffscreenCanvas를 생성해 전송한다. 워커의 pendingRequests가 메시지 id로 응답을 연결한다. 통신 변경 시 양쪽 핸들러와 전송 목록을 함께 확인한다.
 4. 워커는 크기 계산 → 리샘플링 → 선택적 선명도 필터 → 출력 순으로 처리한다. `END` 수신 시 메인 스레드는 데이터 URL 문자열 또는 Blob을 그대로 반환하고 ImageBitmap은 HTMLCanvasElement로 그려 반환한다. `ERROR` 메시지는 Promise 거부로 이어진다.
@@ -35,7 +35,7 @@
 ## 실제 옵션 동작
 
 - 옵션 생략 시 너비 320을 기준으로 높이를 계산한다. 상수의 높이 240은 checkOptions에서 제거된다. 나머지 기본값은 `format: 'jpg'`, `outputType: 'base64'`, `quality: 0.75`, `reSample: 2`, `sharpen: 0`, `bgColor: 'transparent'`다.
-- 양수인 한 축만 지정하면 해당 축에 맞춘다. 두 축이 모두 양수면 숫자가 더 큰 축을 선택하고 동률이면 높이를 선택한다. 지정한 사각형을 벗어나거나 원본보다 커질 수 있다. README의 너비 우선 설명과 sharpen 기본값 0.75는 구현과 다르다. 동작 변경 전 호환성을 확인한다.
+- 양수인 한 축만 지정하면 해당 축에 맞춘다. 두 축이 모두 양수면 숫자가 더 큰 축을 선택하고 동률이면 높이를 선택한다. 지정한 사각형을 벗어나거나 원본보다 커질 수 있다. 계산한 각 변은 최소 1픽셀이다. 동작 변경 전 호환성을 확인한다.
 - reSample은 0~4로 제한된다. 정수 n일 때 첫 중간 캔버스의 각 변은 목표의 2ⁿ배다. 4에서는 픽셀 수가 목표의 256배이므로 큰 이미지 검증 시 메모리에 주의한다.
 - jpg, png, webp 형식과 quality는 base64 및 blob 인코딩에 사용한다. canvas 출력은 인코딩을 건너뛴다.
 
@@ -58,4 +58,4 @@ bun run --bun vite build --config vite.config/vite.libs.js --outDir "$out/libs"
 - 배포 전 package.json의 main, module, exports, types와 실제 파일명을 대소문자까지 비교한다. Git에 기록된 `ImageResize.*.js`와 현재 빌드 설정의 `imageResize.*.js`는 첫 글자가 다르다.
 - Node.js와 Bun을 설치하고 최초 1회 `bun run playwright install chromium --only-shell`을 실행한다. `bun run test`로 단위 테스트, 임시 번들의 ESM 로딩과 TypeScript 타입 검사, Chromium 통합 테스트를 실행한다. `bun test`만 실행하면 브라우저와 패키지 검증이 빠진다. 벤치마크는 `bun run bench`로 실행한다. [측정 기준](test/README.md)을 참고한다.
 - 크기 계산을 수정할 때 800×400 원본 기준으로 옵션 생략 → 320×160, 너비 200만 지정 → 200×100, 너비 200과 높이 300 지정 → 600×300을 현재 동작의 비교 기준으로 사용한다.
-- 브라우저에서 투명 PNG와 JPEG를 넣고 결과 크기, 배경색, 선명도, 데이터 URL 접두사, Blob.type, 캔버스 반환을 확인한다. 실패 경로는 잘못된 입력과 읽을 수 없는 URL로 검증한다. 특히 진입점의 async Promise 실행자 내부에서 발생한 예외는 외부 Promise가 대기 상태로 남을 수 있어 거부 여부와 워커 종료를 함께 살핀다.
+- 브라우저에서 투명 PNG와 JPEG를 넣고 결과 크기, 배경색, 선명도, 데이터 URL 접두사, Blob.type, 캔버스 반환을 확인한다. 실패 경로는 잘못된 입력과 읽을 수 없는 URL로 검증한다. 워커를 생성한 경우 성공과 실패 모두 finally에서 한 번만 종료하는지 확인한다.

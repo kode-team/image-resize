@@ -6,7 +6,8 @@
  */
 export async function fetchImageData(url)
 {
-  let image = await fetch(url)
+  const image = await fetch(url)
+  if (!image.ok) throw new Error(`Image request failed: HTTP ${image.status}`)
   return await image.blob()
 }
 
@@ -20,7 +21,8 @@ export function fileReader(file)
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = e => resolve(e.target?.result)
-    reader.onerror = reject
+    reader.onerror = () => reject(reader.error || new Error('File read failed.'))
+    reader.onabort = () => reject(new Error('File read aborted.'))
     reader.readAsDataURL(file)
   })
 }
@@ -52,7 +54,7 @@ export function canvasToBlob(canvas)
   return new Promise((resolve, reject) => {
     if (canvas instanceof HTMLCanvasElement)
     {
-      canvas.toBlob(blob => resolve(blob))
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Canvas encoding failed.')))
     }
     else
     {

@@ -43,22 +43,89 @@ export async function verify(page)
   ])
   assert.equal(results.sharpened, 200)
 
-  for (const scenario of ['corrupt', 'network', 'invalid'])
+  await verifyFailures(page)
+}
+
+async function verifyFailures(page)
+{
+  const cases = {
+    corrupt: /decode image/,
+    network: /fetch/i,
+    http: /HTTP 404/,
+    invalid: /width/,
+    source: /Invalid image data/,
+    unsupported: /OffscreenCanvas/,
+    encoding: /encoding failed/,
+    size: /canvas size/,
+    allocation: /allocation failed/,
+    worker: /worker failed/i,
+    message: /deserialize/,
+    success: /^resolved$/,
+  }
+  for (const [scenario, expected] of Object.entries(cases))
   {
-    const status = await page.evaluate(async scenario => {
+    const result = await page.evaluate(async scenario => {
       const src = document.createElement('canvas')
-      const input = {
+      src.width = 16
+      src.height = 8
+      const inputs = {
         corrupt: new Blob(['bad'], { type: 'image/png' }),
         network: 'http://localhost/missing.png',
-        invalid: src,
+        http: 'http://localhost/404.png',
+        source: {},
       }
-      const operation = resizeImage(input[scenario], { width: 'bad', reSample: 0, outputType: 'canvas' })
-      return Promise.race([
-        operation.then(canvas => canvas.width, () => 'rejected'),
-        new Promise(resolve => setTimeout(() => resolve('timeout'), 5000)),
-      ])
+      const options = { width: 8, reSample: 1, outputType: 'canvas' }
+      if (scenario === 'invalid') options.width = 'bad'
+      if (scenario === 'size') options.width = 20000
+      if (scenario === 'encoding') src.toBlob = callback => callback(null)
+
+      const originalWorker = Worker
+      const originalCanvas = OffscreenCanvas
+      let created = 0
+      let terminated = 0
+      window.Worker = class extends originalWorker {
+        constructor(...args) {
+          super(...args)
+          created++
+        }
+        postMessage(...args) {
+          if (scenario === 'worker') return this.dispatchEvent(new ErrorEvent('error', { message: 'Worker failed' }))
+          if (scenario === 'message') return this.dispatchEvent(new MessageEvent('messageerror'))
+          return super.postMessage(...args)
+        }
+        terminate() {
+          terminated++
+          super.terminate()
+        }
+      }
+      if (scenario === 'unsupported') window.OffscreenCanvas = undefined
+      if (scenario === 'allocation')
+      {
+        window.OffscreenCanvas = class extends originalCanvas {
+          constructor(width, height) {
+            if (width === 8) throw new Error('allocation failed')
+            super(width, height)
+          }
+        }
+      }
+      try
+      {
+        const status = await Promise.race([
+          resizeImage(inputs[scenario] ?? src, options).then(() => 'resolved', error => error.message),
+          new Promise(resolve => setTimeout(() => resolve('timeout'), 5000)),
+        ])
+        return { status, created, terminated }
+      }
+      finally
+      {
+        window.Worker = originalWorker
+        window.OffscreenCanvas = originalCanvas
+      }
     }, scenario)
-    assert.equal(status, scenario === 'invalid' ? 300 : 'rejected', scenario)
+    assert.match(result.status, expected, scenario + ' ' + result.status)
+    const count = ['source', 'invalid', 'unsupported', 'encoding'].includes(scenario) ? 0 : 1
+    assert.equal(result.created, count, scenario)
+    assert.equal(result.terminated, count, scenario)
   }
 }
 

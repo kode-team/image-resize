@@ -1,3 +1,4 @@
+import { context2D } from './libs/checks.js'
 import { WORKER_MESSAGE, defaultResizeCanvasOptions } from './libs/consts.js'
 import { fileReader, base64ToBlob, fetchImageData } from './libs/files.js'
 import { getImageSize } from './libs/numbers.js'
@@ -7,7 +8,9 @@ import { base64, blob } from './libs/output.js'
 let messageId = 0
 const pendingRequests = new Map()
 
-// worker events
+self.addEventListener('messageerror', () => {
+  postMessage({ key: WORKER_MESSAGE.ERROR, error: new Error('Cannot deserialize main thread message.') })
+})
 onmessage = async function(e)
 {
   const { key, id, src, options } = e.data
@@ -16,6 +19,7 @@ onmessage = async function(e)
     if (id !== undefined)
     {
       const resolve = pendingRequests.get(id)
+      pendingRequests.delete(id)
       if (resolve) resolve(e.data)
     }
     else
@@ -38,7 +42,7 @@ onmessage = async function(e)
   {
     postMessage({
       key: WORKER_MESSAGE.ERROR,
-      error: e,
+      error: e instanceof Error || e instanceof DOMException ? e : new Error(String(e)),
     })
   }
 }
@@ -63,27 +67,20 @@ function sendMessageToMainThread(key, params)
  */
 async function convertSourceToCanvas(src, options)
 {
-  if (typeof src === 'string')
+  const blob = typeof src === 'string' ? await fetchImageData(src) : base64ToBlob(await fileReader(src))
+  if (typeof createImageBitmap !== 'function') throw new Error('Worker lacks createImageBitmap.')
+  let bitmap
+  try
   {
-    // image url address
-    const blob = await fetchImageData(src)
-    const bitmap = await createImageBitmap(blob)
-    const canvas = await createCanvas(bitmap.width, bitmap.height, options.bgColor)
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(bitmap, 0, 0)
-    return canvas
+    bitmap = await createImageBitmap(blob)
   }
-  else if (src instanceof File || src instanceof Blob)
+  catch (error)
   {
-    // File,Blob
-    const base64 = await fileReader(src)
-    const blob = base64ToBlob(base64)
-    const bitmap = await createImageBitmap(blob)
-    const canvas = await createCanvas(bitmap.width, bitmap.height, options.bgColor)
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(bitmap, 0, 0)
-    return canvas
+    throw new Error('Cannot decode image: unsupported or damaged data.', { cause: error })
   }
+  const canvas = await createCanvas(bitmap.width, bitmap.height, options.bgColor)
+  context2D(canvas).drawImage(bitmap, 0, 0)
+  return canvas
 }
 
 /**
@@ -97,7 +94,7 @@ export async function createCanvas(width = 320, height = 240, bgColor = 'transpa
     height,
   })
   const canvas = res.canvas
-  const ctx = canvas.getContext('2d')
+  const ctx = context2D(canvas)
   ctx.fillStyle = bgColor
   ctx.fillRect(0, 0, width, height)
   return canvas
@@ -135,86 +132,25 @@ async function resize(canvas, options)
  * @param {Object} options
  * @return {Promise<OffscreenCanvas>}
  */
-export function resizeCanvas(options)
+export async function resizeCanvas(options)
 {
-  // assign options
-  options = Object.assign({}, defaultResizeCanvasOptions, options)
-  // set resampling count
-  options.reSample = Math.min(4, options.reSample)
-  options.reSample = Math.max(0, options.reSample)
-  const reSamplingCount = Math.pow(2, options.reSample)
-  return new Promise(async (resolve, reject) => {
-    try
-    {
-      const canvas = await createCanvas(
-        options.width * reSamplingCount,
-        options.height * reSamplingCount,
-        options.bgColor
-      )
-      const ctx = canvas.getContext('2d')
-      ctx.drawImage(
-        options.canvas,
-        options.cx,
-        options.cy,
-        options.cw,
-        options.ch,
-        options.dx * reSamplingCount,
-        options.dy * reSamplingCount,
-        options.dw * reSamplingCount,
-        options.dh * reSamplingCount
-      )
-      if (options.reSample > 0)
-      {
-        _resizeCanvas(options, options.reSample, canvas).then(resolve)
-      }
-      else
-      {
-        resolve(canvas)
-      }
-    }
-    catch (e)
-    {
-      reject(e)
-    }
-  })
+  options = { ...defaultResizeCanvasOptions, ...options }
+  const scale = 2 ** options.reSample
+  const canvas = await createCanvas(options.width * scale, options.height * scale, options.bgColor)
+  context2D(canvas).drawImage(
+    options.canvas, options.cx, options.cy, options.cw, options.ch,
+    options.dx * scale, options.dy * scale, options.dw * scale, options.dh * scale,
+  )
+  return downsample(options, options.reSample, canvas)
 }
-/**
- * resize
- * @param {Object} options
- * @param {Number} count
- * @param {OffscreenCanvas} parentCanvas
- * @return {Promise<OffscreenCanvas>}
- */
-function _resizeCanvas(options, count, parentCanvas)
+
+async function downsample(options, count, parent)
 {
-  return new Promise(resolve => {
-    async function func(count, parentCanvas)
-    {
-      const pow = Math.pow(2, count)
-      const canvasForResize = await createCanvas(
-        options.width * pow,
-        options.height * pow,
-        options.bgColor
-      )
-      const ctx = canvasForResize.getContext('2d')
-      ctx.drawImage(
-        parentCanvas,
-        0,
-        0,
-        parentCanvas.width * 0.5,
-        parentCanvas.height * 0.5,
-      )
-      if (count > 0)
-      {
-        func(count - 1, canvasForResize).then()
-      }
-      else
-      {
-        resolve(canvasForResize)
-      }
-    }
-    func(count - 1, parentCanvas).then()
-  })
+  if (!count) return parent
+  const scale = 2 ** (count - 1)
+  const canvas = await createCanvas(options.width * scale, options.height * scale, options.bgColor)
+  context2D(canvas).drawImage(parent, 0, 0, parent.width * .5, parent.height * .5)
+  return downsample(options, count - 1, canvas)
 }
 
 /**
@@ -238,6 +174,7 @@ async function sharpen(canvas, options)
  */
 async function output(canvas, options)
 {
+  context2D(canvas)
   let res
   switch (options.outputType)
   {

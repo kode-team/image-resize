@@ -33,6 +33,7 @@ try
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<title>resize</title>' })
     if (path === '/lib.js') return route.fulfill({ path: join(pkg, manifest.module) })
+    if (path === '/404.png') return route.fulfill({ status: 404, body: 'missing' })
     return route.abort()
   })
   await page.goto('http://localhost/')

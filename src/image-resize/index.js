@@ -1,6 +1,6 @@
 import ImageResizeWorker from './worker.js?worker&inline'
 import { WORKER_MESSAGE } from './libs/consts.js'
-import { checkOptions, checkSource } from './libs/checks.js'
+import { checkOptions, checkSource, checkSupport, checkCanvasSize, context2D } from './libs/checks.js'
 import { canvasToBlob } from './libs/files.js'
 
 /**
@@ -18,69 +18,61 @@ import { canvasToBlob } from './libs/files.js'
  * @param {string} [options.bgColor]
  * @return {Promise<any>}
  */
-function imageResize(src, options = undefined)
+async function imageResize(src, options)
 {
-  return new Promise(async (resolve, reject) => {
-    // check options
-    const opts = checkOptions(options)
+  const opts = checkOptions(options)
+  checkSupport()
+  checkSource(src)
+  if (src instanceof HTMLCanvasElement) src = await canvasToBlob(src)
 
-    // set worker
-    const worker = new ImageResizeWorker()
-    // const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-    worker.onmessage = async (e) => {
-      const { id, key, output, error } = e.data
-      switch (key)
-      {
-        case WORKER_MESSAGE.END:
-          if (worker) worker.terminate()
-          if (output instanceof ImageBitmap)
+  const worker = new ImageResizeWorker()
+  try
+  {
+    const output = await new Promise((resolve, reject) => {
+      worker.onerror = event => reject(event.error || new Error(event.message || 'Worker failed.'))
+      worker.addEventListener('messageerror', () => reject(new Error('Cannot deserialize worker message.')))
+      worker.onmessage = ({ data }) => {
+        try
+        {
+          const { key, id, width, height } = data
+          switch (key)
           {
-            const canvas = document.createElement('canvas')
-            const ctx = canvas.getContext('2d')
-            canvas.width = output.width
-            canvas.height = output.height
-            ctx.fillStyle = opts.bgColor
-            ctx.fillRect(0, 0, output.width, output.height)
-            ctx.drawImage(output, 0, 0)
-            resolve(canvas)
+            case WORKER_MESSAGE.END:
+              resolve(data.output)
+              break
+            case WORKER_MESSAGE.ERROR:
+              reject(data.error)
+              break
+            case WORKER_MESSAGE.NEW_CANVAS:
+              checkCanvasSize(width, height)
+              const canvas = new OffscreenCanvas(width, height)
+              worker.postMessage({ id, key, canvas }, [canvas])
+              break
+            default:
+              throw new Error('Unexpected worker message.')
           }
-          else
-          {
-            resolve(output)
-          }
-          if (worker) worker.terminate()
-          break
-        case WORKER_MESSAGE.ERROR:
+        }
+        catch (error)
+        {
           reject(error)
-          if (worker) worker.terminate()
-          break
-        case WORKER_MESSAGE.NEW_CANVAS:
-          const canvas = new OffscreenCanvas(e.data.width, e.data.height)
-          worker.postMessage({
-            id,
-            key: WORKER_MESSAGE.NEW_CANVAS,
-            canvas,
-          }, [ canvas ])
-          break
+        }
       }
-    }
-
-    // check source
-    checkSource(src)
-
-    // 캔버스 엘리먼트라면 `Blob`로 변환해줘야한다.
-    if (src instanceof HTMLCanvasElement)
-    {
-      src = await canvasToBlob(src)
-    }
-
-    // send to worker thread
-    worker.postMessage({
-      key: WORKER_MESSAGE.START,
-      src,
-      options: opts,
+      worker.postMessage({ key: WORKER_MESSAGE.START, src, options: opts })
     })
-  })
+    if (opts.outputType !== 'canvas') return output
+    const canvas = document.createElement('canvas')
+    canvas.width = output.width
+    canvas.height = output.height
+    const ctx = context2D(canvas)
+    ctx.fillStyle = opts.bgColor
+    ctx.fillRect(0, 0, output.width, output.height)
+    ctx.drawImage(output, 0, 0)
+    return canvas
+  }
+  finally
+  {
+    worker.terminate()
+  }
 }
 
 export default imageResize
